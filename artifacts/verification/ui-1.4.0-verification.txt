@@ -1,0 +1,37 @@
+Pixel Plugin Tuner 1.4.0 — floating dock, search and About page
+
+Device: Google Pixel 9 Pro XL (komodo), Android 17 / API 37, 2026-12-19.
+Build: clean :app:clean :app:assembleDebug, versionCode=15, versionName=1.4.0.
+
+Floating dock:
+  - Shown on the root 功能 and 关于 destinations.
+  - Left capsule with 功能 / 关于 tabs; active tab uses primaryContainer.
+  - Separate circular search button to the right.
+  - Hidden on inner pages (system UI, AOD, search).
+  - Verified via uiautomator dump: bounds for 功能, 关于 and content-desc 搜索 all present.
+  - Screenshot: artifacts/screenshots/v140-home.png.
+
+Search:
+  - Tap search opens SearchPage with auto-focused OutlinedTextField.
+  - Typing "update" and committing filtered to the single result 更新检测.
+  - Screenshot: artifacts/screenshots/v140-search.png.
+  - Clicking results routes to the corresponding page; back returns to the origin tab.
+
+About page:
+  - Top launcher adaptive-logo rendered from ic_launcher_background + ic_launcher_foreground.
+  - GitHub card displays https://github.com/sakurakingfifth-debug/Pixel-Plugin-Tuner and opens it in browser.
+  - Update check calls GitHub latest release API, compares semantic versions:
+      before release: "GitHub 上尚未发布 Release"
+      after v1.4.0 release: "已是最新版本（v1.4.0）"
+  - Removed per user request: About page header title "关于", descriptive subtitle
+    "双面板、息屏显示与面板透明化", and footer "Pixel Plugin Tuner 是面向 Pixel 测试机的 LSPosed 实验模块。"
+  - Final uiautomator text list on About page:
+      Pixel Plugin Tuner, 版本 1.4.0, GitHub, GitHub URL, 查看源码..., 更新检测,
+      已是最新版本（v1.4.0）, 功能, 关于
+  - Final screenshot: artifacts/screenshots/v140-about.png.
+
+GitHub:
+  - Repository: https://github.com/sakurakingfifth-debug/Pixel-Plugin-Tuner
+  - Release: https://github.com/sakurakingfifth-debug/Pixel-Plugin-Tuner/releases/tag/v1.4.0
+  - Release asset: Pixel-Plugin-Tuner-v1.4.0.apk (uploaded).
+  - Token was used only for HTTP auth and is not stored in the repository or remote URL.

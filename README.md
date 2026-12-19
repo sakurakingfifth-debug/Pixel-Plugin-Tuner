@@ -389,7 +389,7 @@ Android 17 的「设置」应用（`research/system-settings-current.png`）。
   返回转场；子页面不显示 Dock，返回后恢复。
 - `关于`：顶部是使用启动器自适应图标资源（`ic_launcher_background` /
   `ic_launcher_foreground`，深色模式自动使用夜间颜色）的 104dp 桌面 Logo；下方显示
-  app 名称、版本与简介。
+  app 名称与版本（不显示「关于」页标题、简介文案或底部说明）。
 - GitHub 地址卡显示 `https://github.com/sakurakingfifth-debug/Pixel-Plugin-Tuner`，
   点击用浏览器打开。需要 `INTERNET` 权限（1.4.0 新增，仅用于 HTTPS 打开链接与
   更新检测）。
