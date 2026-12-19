@@ -237,14 +237,14 @@ fun DualDashboard(refreshKey: Int = 0) {
         }
     }
 
-    fun restartSystemUi() {
+    fun restartScopedApps() {
         if (ui.busy) return
         scope.launch {
             ui = ui.copy(busy = true)
-            val result = SystemController.restartSystemUi()
+            val result = SystemController.restartScopedApps(context)
             ui = ui.copy(busy = false)
             if (result.isSuccess) {
-                showMessage("已请求重启系统界面。")
+                showMessage("已请求重启作用域应用。")
                 delay(3_000)
                 refresh()
             } else {
@@ -346,12 +346,12 @@ fun DualDashboard(refreshKey: Int = 0) {
         ) { searchQuery = ""; pageKey = "aod" },
         SearchResult(
             id = "search_restart_systemui",
-            title = "重启系统界面",
-            description = "让模块更改生效。",
-            keywords = "重启 systemui restart 刷新",
+            title = "重启作用域勾选的APP",
+            description = "重启 LSPosed 作用域中勾选的应用。",
+            keywords = "重启 systemui restart 刷新 作用域 scope",
             iconRes = R.drawable.ic_refresh,
             tone = FeatureTone.Tertiary,
-        ) { searchQuery = ""; pageKey = "home"; restartSystemUi() },
+        ) { searchQuery = ""; pageKey = "about" },
         SearchResult(
             id = "search_about",
             title = "关于",
@@ -418,14 +418,17 @@ fun DualDashboard(refreshKey: Int = 0) {
                         busy = ui.busy,
                         onOpenSystemUi = { pageKey = "system_ui" },
                         onOpenAod = { pageKey = "aod" },
-                        onRestartSystemUi = ::restartSystemUi,
                     ),
                     snackbarHostState = snackbarHostState,
                     showOfflineNotice = !hookAvailable,
                     extraBottomPadding = 92.dp,
                     snackbarBottomPadding = 76.dp,
                 )
-                AppPage.About -> AboutPage(snackbarHostState = snackbarHostState)
+                AppPage.About -> AboutPage(
+                    snackbarHostState = snackbarHostState,
+                    busy = ui.busy,
+                    onRestartScopedApps = ::restartScopedApps,
+                )
                 AppPage.Search -> SearchPage(
                     query = searchQuery,
                     onQueryChange = { searchQuery = it },
@@ -484,7 +487,6 @@ private fun homeEntries(
     busy: Boolean,
     onOpenSystemUi: () -> Unit,
     onOpenAod: () -> Unit,
-    onRestartSystemUi: () -> Unit,
 ): List<FeatureEntry> = listOf(
     FeatureEntry.Action(
         id = "system_ui_category",
@@ -503,15 +505,6 @@ private fun homeEntries(
         tone = FeatureTone.Secondary,
         enabled = !busy,
         onClick = onOpenAod,
-    ),
-    FeatureEntry.Action(
-        id = "restart_systemui",
-        title = "重启系统界面",
-        description = "让模块更改生效。",
-        iconRes = R.drawable.ic_refresh,
-        tone = FeatureTone.Tertiary,
-        enabled = !busy,
-        onClick = onRestartSystemUi,
     ),
 )
 

@@ -11,7 +11,7 @@ Pixel 系统设置、按 Material 3 Expressive 原则精简的插件主页。
 | --- | --- |
 | 应用名称 | **Pixel Plugin Tuner** |
 | Application ID / namespace | **`com.panl.hook.pixel.plugin.tuner`** |
-| 版本 | 1.4.0（versionCode 15） |
+| 版本 | 1.5.0（versionCode 17） |
 | minSdk | **36**（Android 16） |
 | targetSdk / compileSdk | **37** / **37** |
 | Xposed 入口 | `com.panl.hook.pixel.plugin.tuner.hook.DualShadeHook` |
@@ -38,9 +38,9 @@ Pixel 系统设置、按 Material 3 Expressive 原则精简的插件主页。
 
 ## 交付物
 
-- `artifacts/Pixel-Plugin-Tuner-v1.4.0.apk` — 可安装的 debug 签名 APK
+- `artifacts/Pixel-Plugin-Tuner-v1.5.0.apk` — 可安装的 debug 签名 APK
 - `artifacts/SHA256SUMS.txt` — APK / 源码包的 SHA-256
-- `artifacts/Pixel-Plugin-Tuner-v1.4.0-source.zip` — 干净源码包（不含缓存与构建产物）
+- `artifacts/Pixel-Plugin-Tuner-v1.5.0-source.zip` — 干净源码包（不含缓存与构建产物）
 - `artifacts/screenshots/` — 实机截图（深浅主题主页、系统界面内页、息屏显示页面、桌面图标深浅模式、原厂设置页、两个独立面板、关闭回退）
 - `artifacts/verification/` — 设备、LSPosed 状态、Hook 日志、edge-to-edge 窗口信息、崩溃缓冲区记录
 - 工程源码：本目录（`app/src/main/java/com/panl/hook/pixel/plugin/tuner`、`app/src/main/res`、`app/src/main/assets`）
@@ -377,6 +377,23 @@ Android 17 的「设置」应用（`research/system-settings-current.png`）。
 边界：采样只取遮罩两侧边缘条而不是逐像素分析整幅背景；若居中的图片与左右边缘亮度
 差异很大，仍可能与视觉预期不一致。此时没有其他人工开关，仍是纯自动判定。
 
+## 桌面图标 Monet 主题图标（1.5.0）
+
+Pixel Launcher 的「主题图标」会读取 adaptive-icon 中的 `<monochrome>` 图层，用壁纸
+提取的 Material You 颜色着色；1.4.0 的图标只有 background/foreground，因此无法被
+主题化。1.5.0 新增 `drawable/ic_launcher_monochrome.xml`（与 Designtools 前景相同
+的 108dp 矢量轮廓和 40% 半透明层次），并把它加入：
+
+- `mipmap-anydpi-v26/ic_launcher.xml`
+- `mipmap-anydpi-v26/ic_launcher_round.xml`
+- `mipmap-anydpi-v26/ic_launcher_light.xml`
+- `mipmap-anydpi-v26/ic_launcher_dark.xml`
+
+原厂浅/深色别名切换保持不变：关闭主题图标时仍按系统的浅/深色使用灰度与白色版本；
+开启 Pixel Launcher 的主题图标后，Light/Dark 两个 `activity-alias` 都向启动器提供
+monochrome 图层，图标由 Launcher 使用当前壁纸动态色（Monet）着色。桌面实际截图见
+`artifacts/screenshots/v141-icon-monet.png`（浅/深主题切换仍可用）。
+
 ## 悬浮栏、搜索与关于页（1.4.0）
 
 主页面新增底部悬浮 Dock（参考 Material 3 Expressive 的胶囊导航）：
@@ -385,8 +402,9 @@ Android 17 的「设置」应用（`research/system-settings-current.png`）。
   `primaryContainer` 胶囊高亮；右侧是独立的圆形搜索按钮。Dock 通过
   `navigationBarsPadding()` 避让手势导航条，列表底部额外留出 92dp 空间，Snackbar
   也上移 76dp，不会被 Dock 遮住。
-- `功能`：保留原有三张设置卡（系统界面、息屏、重启系统界面）以及内部页面的滑入/
-  返回转场；子页面不显示 Dock，返回后恢复。
+- `功能`：保留「系统界面」「息屏」两张设置卡以及内部页面的滑入/返回转场；子页面
+  不显示 Dock，返回后恢复。原「重启系统界面」卡已移到「关于」页并改为
+  「重启作用域勾选的APP」。
 - `关于`：顶部是使用启动器自适应图标资源（`ic_launcher_background` /
   `ic_launcher_foreground`，深色模式自动使用夜间颜色）的 104dp 桌面 Logo；下方显示
   app 名称与版本（不显示「关于」页标题、简介文案或底部说明）。
@@ -399,14 +417,28 @@ Android 17 的「设置」应用（`research/system-settings-current.png`）。
   网络/HTTP 错误显示具体原因。可点右侧刷新按钮重试。
 - 搜索：点击 Dock 右侧搜索按钮进入独立搜索页，自动聚焦 `OutlinedTextField`；
   支持标题、描述与关键词过滤，默认列出全部功能。搜索覆盖双面板、移除面板背景、
-  系统界面、息屏/锁屏壁纸、重启系统界面、关于、GitHub 与更新检测；点击结果进入
+  系统界面、息屏/锁屏壁纸、重启作用域勾选的APP、关于、GitHub 与更新检测；点击结果进入
   对应页面，返回回到进入搜索前的 Tab（预测性返回也已处理）。
 - 关于页与功能页都在主层，切换用淡入淡出；内部页/搜索页保持原滑入和预测性返回。
 
 实机验证（Pixel 9 Pro XL）：Dock 在功能页/关于页显示，搜索按钮打开搜索页并自动
 弹出键盘；输入 `update` 后只显示「更新检测」结果；关于页显示桌面 Logo、GitHub
-地址和更新检测卡；1.4.0 Release 发布后更新检测显示「已是最新版本（v1.4.0）」。
-截图：`artifacts/screenshots/v140-home.png`、`v140-about.png`、`v140-search.png`。
+地址、更新检测卡与「重启作用域勾选的APP」卡；1.4.0 Release 发布后更新检测显示
+「已是最新版本（v1.4.0）」。
+截图：`artifacts/screenshots/v150-home.png`、`v150-about.png`、`v140-search.png`。
+
+### 重启作用域勾选的APP（1.5.0）
+
+- 入口位于「关于」页的更新检测卡下方；主「功能」页不再提供重启卡片。
+- 点击后通过 root 读取 LSPosed Manager 的 `modules_config.db`（连同 `-wal`/`-shm`
+  复制到 app 私有缓存后用 Android `SQLiteDatabase` 查询 `scope` 表），筛选当前
+  `module_pkg_name`、当前 `user_id`、已安装且非 `system` 的 `app_pkg_name`；读不到
+  数据库时回退到清单中声明的 `xposedscope` 数组。
+- 逐一执行 `pidof <pkg>`，跳过未运行的包；`com.android.systemui` 用
+  `killall com.android.systemui`，其余作用域应用用 `am force-stop <pkg>`；最后重启
+  SystemUI 以避免中途状态栏/导航条消失。任何一步失败都会在 Snackbar 中给出原因。
+- 实机验证：从关于页点击卡片后 SystemUI PID `19011→31577`，Settings PID
+  `15665→31725`，app 仍在前台且卡片可用。
 
 ## 转场与预测性返回
 
@@ -451,14 +483,14 @@ cmd /c "powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\DualQuickPane
 
 > 开发时遇到 Kotlin 增量编译缓存保留旧源文件的报错；用 `--stop` 后清除工程内
 > `.gradle`、`.kotlin`、`app/build` 再做一次无 daemon、无构建缓存的全量构建可稳定
-> 通过。最终 1.4.0 已用这种方式全量构建并重新安装验证。
+> 通过。最终 1.5.0 已用这种方式全量构建并重新安装验证。
 
 ## 安装与使用
 
 已验证的设备上模块和权限已就绪；如需在另一台 Android 16+ 测试机复现：
 
 ```powershell
-adb install -r D:\DualQuickPanel\artifacts\Pixel-Plugin-Tuner-v1.4.0.apk
+adb install -r D:\DualQuickPanel\artifacts\Pixel-Plugin-Tuner-v1.5.0.apk
 
 # 允许普通 App 直接写 Settings.Secure（可选；不授权时 App 会回退到 su）
 adb shell pm grant com.panl.hook.pixel.plugin.tuner android.permission.WRITE_SECURE_SETTINGS
@@ -468,7 +500,7 @@ adb shell pm grant com.panl.hook.pixel.plugin.tuner android.permission.WRITE_SEC
    作用域只勾选 **设置（com.android.settings）** 与 **系统界面（com.android.systemui）**。
 2. 重启 SystemUI 或整机（`adb shell killall com.android.systemui` 也可）。
 3. 打开 **Pixel Plugin Tuner**。若模块未生效，主页会显示一条 Hook 提示；正常时主页显示
-   「系统界面」、「息屏」与「重启系统界面」三个入口。
+   「系统界面」与「息屏」两个功能入口；重启入口在「关于」页。
 4. 两种开启/关闭方式任选其一：
    - 在 App 中进入「系统界面」，拨动「双面板」开关；
    - `adb shell settings put secure dual_shade 1`（1 开 / 0 关）。
