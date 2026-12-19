@@ -318,13 +318,13 @@ private fun selectLocalizedReleaseNotes(
     val zhIndex = raw.indexOf(zhMarker)
     val enIndex = raw.indexOf(enMarker)
     if (zhIndex < 0 || enIndex < 0) return raw
-    return if (language == EffectiveLanguage.English) {
-        val start = enIndex + enMarker.length
-        val end = raw.indexOf(zhMarker, start).let { if (it < 0) raw.length else it }
-        raw.substring(start, end).trim()
-    } else {
+    return if (language.isChinese) {
         val start = zhIndex + zhMarker.length
         val end = raw.indexOf(enMarker, start).let { if (it < 0) raw.length else it }
+        raw.substring(start, end).trim()
+    } else {
+        val start = enIndex + enMarker.length
+        val end = raw.indexOf(zhMarker, start).let { if (it < 0) raw.length else it }
         raw.substring(start, end).trim()
     }
 }
