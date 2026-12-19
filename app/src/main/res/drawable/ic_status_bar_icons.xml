@@ -1,0 +1,14 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded: toolbar, weight 600, FILL 1, 24px. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M206.78-100.78q-44.3 0-75.15-30.85-30.85-30.85-30.85-75.15v-330.61h758.44v330.61q0 44.3-30.85 75.15-30.85 30.85-75.15 30.85H206.78Zm-106-542.61v-109.83q0-44.3 30.85-75.15 30.85-30.85 75.15-30.85h546.44q44.3 0 75.15 30.85 30.85 30.85 30.85 75.15v109.83H100.78Z" />
+    </group>
+</vector>
+

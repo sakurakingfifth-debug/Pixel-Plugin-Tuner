@@ -30,9 +30,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.panl.hook.pixel.plugin.tuner.R
 
-internal enum class RootTab(val label: String, val iconRes: Int) {
-    Features("功能", R.drawable.ic_tune),
-    About("关于", R.drawable.ic_info),
+internal enum class RootTab(
+    val label: String,
+    val iconRes: Int,
+    val selectedIconRes: Int,
+) {
+    Features("功能", R.drawable.ic_tune_outline, R.drawable.ic_tune),
+    About("关于", R.drawable.ic_info_outline, R.drawable.ic_info),
 }
 
 /**
@@ -93,7 +97,7 @@ internal fun FloatingDock(
                 Icon(
                     painter = painterResource(R.drawable.ic_search),
                     contentDescription = "搜索",
-                    modifier = Modifier.size(26.dp),
+                    modifier = Modifier.size(28.dp),
                 )
             }
         }
@@ -127,9 +131,9 @@ private fun DockTab(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                painter = painterResource(tab.iconRes),
+                painter = painterResource(if (selected) tab.selectedIconRes else tab.iconRes),
                 contentDescription = null,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(24.dp),
             )
             Spacer(Modifier.width(8.dp))
             Text(

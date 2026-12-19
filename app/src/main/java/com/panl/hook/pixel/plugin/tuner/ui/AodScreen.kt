@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -40,6 +41,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.panl.hook.pixel.plugin.tuner.R
 
 /**
@@ -99,30 +101,33 @@ internal fun AodPage(
                     top = 4.dp,
                     bottom = 32.dp + innerPadding.calculateBottomPadding(),
                 ),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 item(key = "aod_intro") {
                     Text(
                         text = "在屏幕处于关闭状态时显示时间、日期等信息",
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 15.sp,
+                            lineHeight = 20.sp,
+                        ),
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp),
                     )
                 }
                 item(key = "aod_illustration") {
-                    Image(
-                        painter = painterResource(previewRes),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            // Native IllustrationPreference insets the 412x300
-                            // vector by 24dp from the screen edge (16dp page
-                            // padding + 8dp here), giving a 362dp x 264dp
-                            // preview, the same as Settings' 1186x864 px
-                            // lottie_view at density 524.
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                            .aspectRatio(412f / 300f),
-                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Image(
+                            painter = painterResource(previewRes),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .fillMaxWidth(0.86f)
+                                .padding(vertical = 4.dp)
+                                .aspectRatio(412f / 300f),
+                        )
+                    }
                 }
                 item(key = "aod_main_switch") {
                     AodSwitchCard(
@@ -148,10 +153,13 @@ internal fun AodPage(
                     item(key = "aod_wallpaper_title") {
                         Text(
                             text = "壁纸选项",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 15.sp,
+                                lineHeight = 20.sp,
+                            ),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(start = 8.dp, top = 10.dp),
+                            modifier = Modifier.padding(start = 10.dp, top = 8.dp),
                         )
                     }
                     item(key = "aod_wallpaper_switch") {
@@ -193,7 +201,7 @@ private fun AodSwitchCard(
                 role = Role.Switch,
                 onValueChange = onCheckedChange,
             ),
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(40.dp),
         colors = CardDefaults.cardColors(
             containerColor = containerColor,
             contentColor = contentColor,
@@ -202,26 +210,32 @@ private fun AodSwitchCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 22.dp, vertical = 18.dp),
+                .padding(horizontal = 20.dp, vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 19.sp,
+                        lineHeight = 25.sp,
+                    ),
                     fontWeight = FontWeight.SemiBold,
                 )
-                Spacer(Modifier.height(2.dp))
+                Spacer(Modifier.height(1.dp))
                 Text(
                     text = description,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                    ),
                     color = contentColor.copy(alpha = if (enabled) 0.78f else 0.5f),
                 )
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
             if (busy) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                     strokeWidth = 2.dp,
                 )
             } else {
@@ -229,6 +243,7 @@ private fun AodSwitchCard(
                     checked = checked,
                     onCheckedChange = null,
                     enabled = interactive,
+                    modifier = Modifier.scale(0.93f),
                 )
             }
         }

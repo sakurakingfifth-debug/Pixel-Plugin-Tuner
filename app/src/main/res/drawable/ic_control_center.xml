@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Control Center: four rounded M3 Expressive tiles in an alternating
+    square/circle rhythm. The small cutouts give the top-left tile a button
+    indicator and the bottom-right tile a brightness/slider slot.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M5.9,2.6 H7.9 A3.3,3.3 0 0 1 11.2,5.9 V7.9 A3.3,3.3 0 0 1 7.9,11.2 H5.9 A3.3,3.3 0 0 1 2.6,7.9 V5.9 A3.3,3.3 0 0 1 5.9,2.6 Z M6.9,5.75 A1.15,1.15 0 1 0 6.9,8.05 A1.15,1.15 0 1 0 6.9,5.75 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M16.9,2.6 A4.3,4.3 0 1 1 16.9,11.2 A4.3,4.3 0 1 1 16.9,2.6 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M6.9,12.6 A4.3,4.3 0 1 1 6.9,21.2 A4.3,4.3 0 1 1 6.9,12.6 Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:fillType="evenOdd"
+        android:pathData="M15.9,12.6 H17.9 A3.3,3.3 0 0 1 21.2,15.9 V17.9 A3.3,3.3 0 0 1 17.9,21.2 H15.9 A3.3,3.3 0 0 1 12.6,17.9 V15.9 A3.3,3.3 0 0 1 15.9,12.6 Z M16.5,16.2 H18.9 A0.7,0.7 0 0 1 18.9,17.6 H16.5 A0.7,0.7 0 0 1 16.5,16.2 Z" />
+</vector>

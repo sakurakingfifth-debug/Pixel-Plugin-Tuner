@@ -1,10 +1,14 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded: code, weight 600, FILL 1, 24px. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
     <path
         android:fillColor="#FF000000"
-        android:pathData="M9.4,16.6L4.8,12l4.6,-4.6L8,6l-6,6 6,6 1.4,-1.4zM14.6,16.6l4.6,-4.6 -4.6,-4.6L16,6l6,6 -6,6 -1.4,-1.4z" />
+        android:pathData="m203.17-479.57 145.96 145.96q15.52 15.52 15.24 37.33-.28 21.8-15.8 37.32-15.53 15.53-37.05 15.24-21.52-.28-37.04-15.24l-184-183.43q-7.7-7.7-11.61-17.52-3.91-9.83-3.91-20.09t3.91-20.09q3.91-9.82 11.61-17.52l184-184q15.95-15.96 37.54-15.96t37.55 15.96q15.95 15.96 15.95 37.83 0 21.87-15.95 37.82l-146.4 146.39Zm553.66-.86L610.87-626.39q-15.52-15.52-15.24-37.33.28-21.8 15.8-37.32 15.53-15.53 37.05-15.24 21.52.28 37.04 15.24l184 183.43q7.7 7.7 11.61 17.52 3.91 9.83 3.91 20.09t-3.91 20.09q-3.91 9.82-11.61 17.52l-184 184q-15.95 15.96-37.32 15.74-21.37-.22-37.33-16.18-15.96-15.95-15.96-37.82t15.96-37.83l145.96-145.95Z" />
+    </group>
 </vector>
+
