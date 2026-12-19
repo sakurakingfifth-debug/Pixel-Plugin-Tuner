@@ -38,6 +38,7 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
 import com.panl.hook.pixel.plugin.tuner.data.ACTION_HOOK_PING
 import com.panl.hook.pixel.plugin.tuner.data.SETTING_DUAL_SHADE
 import com.panl.hook.pixel.plugin.tuner.data.SETTING_TRANSPARENT_SHADE_PANEL
+import com.panl.hook.pixel.plugin.tuner.data.StatusBarIconSettings
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -65,6 +66,20 @@ internal class SystemUiHooks(private val lpparam: XC_LoadPackage.LoadPackagePara
         stateAccess // Resolve all reflection fields before exposing any hook.
         hookShadeMode()
         hookContainerConfig()
+        try {
+            hookLegacyVpnStatusIcon()
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] legacy VPN status icon hook unavailable: ${t.stackTraceToString()}",
+            )
+        }
+        try {
+            hookSystemStatusIconBlocklist()
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] system status icon blocklist hook unavailable: ${t.stackTraceToString()}",
+            )
+        }
         try {
             hookShadePanelBackground()
         } catch (t: Throwable) {
@@ -107,6 +122,167 @@ internal class SystemUiHooks(private val lpparam: XC_LoadPackage.LoadPackagePara
                 }
             },
         )
+    }
+
+    private fun setupVpnIconSettingObserver(app: Application) {
+        if (vpnIconSettingObserver != null) return
+        try {
+            val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    applyVpnBlockedSlotToHosts()
+                    XposedBridge.log(
+                        "[DualQuickPanel] status bar VPN icon hidden=${isVpnIconHidden(app)}",
+                    )
+                }
+            }
+            app.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(StatusBarIconSettings.KEY_ICON_HIDE_LIST),
+                false,
+                observer,
+            )
+            vpnIconSettingObserver = observer
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] VPN icon setting observer failed: ${t.stackTraceToString()}",
+            )
+        }
+    }
+
+    private fun isVpnIconHidden(context: Context): Boolean {
+        return try {
+            Settings.Secure.getString(
+                context.contentResolver,
+                StatusBarIconSettings.KEY_ICON_HIDE_LIST,
+            ).orEmpty().split(',').any { it.trim() == "vpn" }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * The legacy StatusBarSignalPolicy still owns the VPN slot and always
+     * reports its live state, ignoring icon_blacklist. Hide it explicitly in
+     * the posted update lambda, and re-run that lambda when the blacklist
+     * changes so toggling VPN is immediate.
+     */
+    private fun hookLegacyVpnStatusIcon() {
+        val policyClass = XposedHelpers.findClass(
+            "com.android.systemui.statusbar.phone.StatusBarSignalPolicy",
+            classLoader,
+        )
+        try {
+            val runnableClass = XposedHelpers.findClass(
+                "com.android.systemui.statusbar.phone.StatusBarSignalPolicy\$\$0",
+                classLoader,
+            )
+            XposedHelpers.findAndHookMethod(
+                runnableClass,
+                "run",
+                object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val policy = XposedHelpers.getObjectField(param.thisObject, "f\$0")
+                        val context = XposedHelpers.getObjectField(policy, "mContext") as? Context ?: return
+                        if (!isVpnIconHidden(context)) return
+                        val controller = XposedHelpers.getObjectField(policy, "mIconController")
+                        val slot = XposedHelpers.getObjectField(policy, "mSlotVpn") as? String ?: return
+                        XposedHelpers.callMethod(controller, "setIconVisibility", slot, false)
+                    }
+                },
+            )
+        } catch (t: Throwable) {
+            XposedBridge.log("[DualQuickPanel] VPN update lambda hook failed: ${t.stackTraceToString()}")
+        }
+        XposedHelpers.findAndHookMethod(
+            policyClass,
+            "onTuningChanged",
+            String::class.java,
+            String::class.java,
+            object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    if (param.args.firstOrNull() != StatusBarIconSettings.KEY_ICON_HIDE_LIST) return
+                    try {
+                        XposedHelpers.callMethod(param.thisObject, "onStateChanged")
+                    } catch (t: Throwable) {
+                        XposedBridge.log("[DualQuickPanel] VPN visibility refresh failed: $t")
+                    }
+                }
+            },
+        )
+        XposedBridge.log("[DualQuickPanel] legacy VPN status icon hook installed")
+    }
+
+    /**
+     * The new SystemStatusIcons blocklist is an empty interactor on this
+     * build. Inject the VPN slot into the backing Compose state so derived
+     * icon lists update immediately when the VPN option changes.
+     */
+    private fun hookSystemStatusIconBlocklist() {
+        val viewModelClass = try {
+            XposedHelpers.findClass(
+                "com.android.systemui.statusbar.systemstatusicons.ui.viewmodel.SystemStatusIconsViewModelImpl",
+                classLoader,
+            )
+        } catch (_: Throwable) {
+            return
+        }
+        XposedHelpers.findAndHookMethod(
+            viewModelClass,
+            "getBlockedSlots",
+            object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    val host = param.thisObject
+                    val added = synchronized(vpnBlockedSlotHosts) {
+                        if (vpnBlockedSlotHosts.none { it === host }) {
+                            vpnBlockedSlotHosts.add(host)
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    if (added) {
+                        Handler(Looper.getMainLooper()).post {
+                            applyVpnBlockedSlotToHosts()
+                        }
+                    }
+                    val context = appContextRef ?: return
+                    if (!isVpnIconHidden(context)) return
+                    val original = param.result as? Set<*> ?: emptySet<Any>()
+                    val updated = LinkedHashSet<Any?>()
+                    updated.addAll(original)
+                    updated.add("vpn")
+                    param.result = updated
+                }
+            },
+        )
+        XposedBridge.log("[DualQuickPanel] system status icon blocklist hook installed")
+    }
+
+    private fun applyVpnBlockedSlotToHosts() {
+        val context = appContextRef ?: return
+        val hidden = isVpnIconHidden(context)
+        val hosts = synchronized(vpnBlockedSlotHosts) {
+            vpnBlockedSlotHosts.toList()
+        }
+        for (host in hosts) {
+            try {
+                val delegate = XposedHelpers.getObjectField(host, "blockedSlots\$delegate")
+                val state = XposedHelpers.getObjectField(delegate, "\$internalState")
+                val current = (XposedHelpers.callMethod(state, "getValue") as? Set<*>)
+                    ?.mapNotNull { it as? String }
+                    ?.toMutableSet()
+                    ?: mutableSetOf()
+                val changed = if (hidden) {
+                    current.add("vpn")
+                } else {
+                    current.remove("vpn")
+                }
+                if (changed) {
+                    XposedHelpers.callMethod(state, "setValue", current)
+                }
+            } catch (t: Throwable) {
+                XposedBridge.log("[DualQuickPanel] VPN blocked-slot update failed: $t")
+            }
+        }
     }
 
     private fun hookContainerConfig() {
@@ -1228,6 +1404,7 @@ internal class SystemUiHooks(private val lpparam: XC_LoadPackage.LoadPackagePara
                 override fun afterHookedMethod(param: XC_MethodHook.MethodHookParam) {
                     val app = param.thisObject as? Application ?: return
                     setupPanelSettingObserver(app)
+                    setupVpnIconSettingObserver(app)
                     setupShadeContrast(app)
                     try {
                         val receiver = object : BroadcastReceiver() {
@@ -1332,6 +1509,11 @@ internal class SystemUiHooks(private val lpparam: XC_LoadPackage.LoadPackagePara
 
         @Volatile
         private var panelSettingObserver: ContentObserver? = null
+
+        @Volatile
+        private var vpnIconSettingObserver: ContentObserver? = null
+
+        private val vpnBlockedSlotHosts = mutableListOf<Any>()
 
         private const val WHITE_COMPOSE = -4294967296L
         private const val BLACK_COMPOSE = -72057594037927936L

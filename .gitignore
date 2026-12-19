@@ -15,6 +15,7 @@ gradle-home/
 tmp/
 research/
 /screenshots/
+/local/
 *.log
 stop.log
 

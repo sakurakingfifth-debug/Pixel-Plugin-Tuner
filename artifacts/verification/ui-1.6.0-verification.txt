@@ -1,0 +1,36 @@
+Pixel Plugin Tuner 1.6.0 — local iteration release
+versionCode 18 / versionName 1.6.0, clean :app:clean :app:assembleDebug on 2026-12-19.
+Device: Pixel 9 Pro XL (komodo), Android 17 / API 37.
+
+Highlights since 1.5.0:
+- About page cleanup: removed the circled GitHub URL/description/open icon, update status /
+  refresh icon, and restart-card description. GitHub remains clickable.
+- M3 Expressive in-app icon set: Material Symbols Rounded weight 600, FILL 1 on main icons,
+  FILL 0/FILL 1 Dock tab states, 24dp inside 44dp badges, 28dp Dock search icon.
+- Home/inner/search text 系统界面 -> 控制中心, with a newly drawn four-tile control-center icon.
+- About 更新检测 renamed 软件更新 and made clickable. New Software Update page shows the
+  state title, last-check time, current/latest version and a bottom action. Layout and text
+  were tuned twice to a middle size (title 27sp, back 40dp, phone icon 44dp, button 48dp).
+- New Status Bar Icons page (home card + search entry) with the 17 SystemUI Tuner items:
+  auto-rotate, headset, work profile, cast, hotspot, VPN, Bluetooth, camera, DND, volume,
+  WLAN, ethernet, mobile data, airplane, battery, alarm, time, low-priority notifications.
+  Toggles write Settings.Secure.icon_blacklist; battery uses status_bar_show_battery_percent
+  and a three-option dialog; time uses clock_seconds and a three-option dialog.
+  Rows were tuned to 18sp titles / 15sp subtitles / 0.93x switches. Only the changed row is
+  busy; the Switch stays mounted to avoid whole-page flashing and current-row jitter.
+- VPN icon handling: SystemUI on Android 17 draws the VPN icon through both legacy
+  StatusBarSignalPolicy and the new SystemStatusIcons package, bypassing icon_blacklist.
+  Added SystemUI hooks:
+    * inject vpn into SystemStatusIconsViewModelImpl blockedSlots backing Compose state;
+    * hide mSlotVpn in legacy StatusBarSignalPolicy$$0.run and re-run on icon_blacklist changes;
+    * ContentObserver updates the Compose state immediately.
+  Verified with an active Clash VPN: hiding VPN removes the key icon; showing it restores the
+  icon immediately without restarting SystemUI after the hook is loaded. Screenshots:
+  artifacts/screenshots/vpn-hidden-bar.png / vpn-shown-bar.png.
+- AOD/息屏显示 page: compact illustration and cards, then balanced sizes back up (86% image,
+  15sp intro, 19sp card title, 13sp description, 20x15dp padding, 0.93x switch, 9dp gaps)
+  and finally 40dp card corner radius.
+
+Install/hook note: SystemUI must be restarted once after installing a build containing the
+VPN SystemUI hooks; the device was restarted and the installed 1.6.0 APK is active.
+GitHub README.md is owned by the user and was intentionally preserved during publication.
