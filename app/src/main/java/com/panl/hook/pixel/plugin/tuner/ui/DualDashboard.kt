@@ -95,8 +95,10 @@ private enum class AppPage {
     Home,
     About,
     Search,
+    Update,
     SystemUi,
     Aod,
+    StatusBarIcons,
 }
 
 private fun appPageFromKey(key: String): AppPage = when (key) {
@@ -104,6 +106,8 @@ private fun appPageFromKey(key: String): AppPage = when (key) {
     "aod" -> AppPage.Aod
     "about" -> AppPage.About
     "search" -> AppPage.Search
+    "update" -> AppPage.Update
+    "status_bar_icons" -> AppPage.StatusBarIcons
     else -> AppPage.Home
 }
 
@@ -124,6 +128,7 @@ fun DualDashboard(refreshKey: Int = 0) {
     val currentPage = appPageFromKey(pageKey)
     val backTargetKey = when (currentPage) {
         AppPage.About -> "home"
+        AppPage.Update -> "about"
         AppPage.Search -> searchOriginKey
         else -> "home"
     }
@@ -313,11 +318,11 @@ fun DualDashboard(refreshKey: Int = 0) {
             tone = FeatureTone.Secondary,
         ) { searchQuery = ""; pageKey = "system_ui" },
         SearchResult(
-            id = "search_system_ui",
-            title = "系统界面",
+            id = "search_control_center",
+            title = "控制中心",
             description = "双面板开关与预览。",
-            keywords = "system ui 系统界面 快捷设置",
-            iconRes = R.drawable.ic_split_panel,
+            keywords = "control center system ui 控制中心 系统界面 快捷设置",
+            iconRes = R.drawable.ic_control_center,
             tone = FeatureTone.Primary,
         ) { searchQuery = ""; pageKey = "system_ui" },
         SearchResult(
@@ -345,11 +350,19 @@ fun DualDashboard(refreshKey: Int = 0) {
             tone = FeatureTone.Secondary,
         ) { searchQuery = ""; pageKey = "aod" },
         SearchResult(
+            id = "search_status_bar_icons",
+            title = "状态栏图标",
+            description = "选择要显示在状态栏的图标。",
+            keywords = "状态栏 图标 电池 时间 蓝牙 vpn wifi 信号 status bar",
+            iconRes = R.drawable.ic_status_bar_icons,
+            tone = FeatureTone.Tertiary,
+        ) { searchQuery = ""; pageKey = "status_bar_icons" },
+        SearchResult(
             id = "search_restart_systemui",
             title = "重启作用域勾选的APP",
             description = "重启 LSPosed 作用域中勾选的应用。",
             keywords = "重启 systemui restart 刷新 作用域 scope",
-            iconRes = R.drawable.ic_refresh,
+            iconRes = R.drawable.ic_restart,
             tone = FeatureTone.Tertiary,
         ) { searchQuery = ""; pageKey = "about" },
         SearchResult(
@@ -370,12 +383,12 @@ fun DualDashboard(refreshKey: Int = 0) {
         ) { searchQuery = ""; pageKey = "about" },
         SearchResult(
             id = "search_update",
-            title = "更新检测",
-            description = "检查 GitHub 上是否有新版本。",
-            keywords = "更新 update 版本 检测 release",
-            iconRes = R.drawable.ic_refresh,
+            title = "软件更新",
+            description = "查看版本信息并检查软件更新。",
+            keywords = "更新 update 软件更新 版本 检测 release",
+            iconRes = R.drawable.ic_system_update,
             tone = FeatureTone.Secondary,
-        ) { searchQuery = ""; pageKey = "about" },
+        ) { searchQuery = ""; pageKey = "update" },
     )
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -418,6 +431,7 @@ fun DualDashboard(refreshKey: Int = 0) {
                         busy = ui.busy,
                         onOpenSystemUi = { pageKey = "system_ui" },
                         onOpenAod = { pageKey = "aod" },
+                        onOpenStatusBarIcons = { pageKey = "status_bar_icons" },
                     ),
                     snackbarHostState = snackbarHostState,
                     showOfflineNotice = !hookAvailable,
@@ -428,6 +442,7 @@ fun DualDashboard(refreshKey: Int = 0) {
                     snackbarHostState = snackbarHostState,
                     busy = ui.busy,
                     onRestartScopedApps = ::restartScopedApps,
+                    onOpenSoftwareUpdate = { pageKey = "update" },
                 )
                 AppPage.Search -> SearchPage(
                     query = searchQuery,
@@ -439,8 +454,12 @@ fun DualDashboard(refreshKey: Int = 0) {
                     },
                     snackbarHostState = snackbarHostState,
                 )
+                AppPage.Update -> SoftwareUpdatePage(
+                    snackbarHostState = snackbarHostState,
+                    onBack = { pageKey = "about" },
+                )
                 AppPage.SystemUi -> FeaturePage(
-                    title = "系统界面",
+                    title = "控制中心",
                     entries = systemUiEntries(
                         ui = ui,
                         onToggleDual = ::toggleDual,
@@ -459,6 +478,11 @@ fun DualDashboard(refreshKey: Int = 0) {
                     onBack = { pageKey = "home" },
                     onToggleAod = ::toggleAod,
                     onToggleWallpaper = ::toggleAodWallpaper,
+                )
+                AppPage.StatusBarIcons -> StatusBarIconPage(
+                    refreshKey = refreshKey,
+                    snackbarHostState = snackbarHostState,
+                    onBack = { pageKey = "home" },
                 )
             }
         }
@@ -487,12 +511,13 @@ private fun homeEntries(
     busy: Boolean,
     onOpenSystemUi: () -> Unit,
     onOpenAod: () -> Unit,
+    onOpenStatusBarIcons: () -> Unit,
 ): List<FeatureEntry> = listOf(
     FeatureEntry.Action(
         id = "system_ui_category",
-        title = "系统界面",
+        title = "控制中心",
         description = "双面板开关与预览",
-        iconRes = R.drawable.ic_split_panel,
+        iconRes = R.drawable.ic_control_center,
         tone = FeatureTone.Primary,
         enabled = !busy,
         onClick = onOpenSystemUi,
@@ -505,6 +530,15 @@ private fun homeEntries(
         tone = FeatureTone.Secondary,
         enabled = !busy,
         onClick = onOpenAod,
+    ),
+    FeatureEntry.Action(
+        id = "status_bar_icons_category",
+        title = "状态栏图标",
+        description = "关闭状态栏上不需要的图标",
+        iconRes = R.drawable.ic_status_bar_icons,
+        tone = FeatureTone.Tertiary,
+        enabled = !busy,
+        onClick = onOpenStatusBarIcons,
     ),
 )
 
@@ -660,17 +694,17 @@ private fun HookOfflineNotice() {
                 contentDescription = null,
                 modifier = Modifier
                     .padding(top = 2.dp)
-                    .size(20.dp),
+                    .size(22.dp),
             )
             Spacer(Modifier.width(10.dp))
             Column {
                 Text(
-                    text = "系统界面 Hook 未生效",
+                    text = "控制中心 Hook 未生效",
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "请在 LSPosed 中启用本模块并重启系统界面。",
+                    text = "请在 LSPosed 中启用本模块并重启控制中心。",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -801,7 +835,7 @@ private fun FeatureIcon(iconRes: Int, tone: FeatureTone) {
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(24.dp),
             )
         }
     }
