@@ -3,9 +3,12 @@ package com.panl.hook.pixel.plugin.tuner.data
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.database.sqlite.SQLiteDatabase
 import android.provider.Settings
+import com.panl.hook.pixel.plugin.tuner.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -111,13 +114,88 @@ object SystemController {
         }
     }
 
-    suspend fun restartSystemUi(): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun restartScopedApps(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val result = RootShell.exec("killall com.android.systemui")
-            if (!result.ok) {
-                error(result.output.ifBlank { "重启 SystemUI 失败（退出码 ${result.exitCode}）" })
+            val packages = readLsposedScope(context)
+            if (packages.isEmpty()) error("没有找到可重启的 LSPosed 作用域应用")
+            val failed = mutableListOf<String>()
+            // Restart SystemUI last so the other scoped apps are stopped
+            // before the status/navigation bars briefly disappear.
+            for (pkg in packages.sortedBy { if (it == "com.android.systemui") 1 else 0 }) {
+                val pid = RootShell.exec("pidof $pkg")
+                if (!pid.ok || pid.output.isBlank()) continue
+                val command = if (pkg == "com.android.systemui") {
+                    "killall $pkg"
+                } else {
+                    "am force-stop $pkg"
+                }
+                val result = RootShell.exec(command)
+                if (!result.ok) {
+                    failed += "$pkg: ${result.output.ifBlank { "退出码 ${result.exitCode}" }}"
+                }
             }
+            if (failed.isNotEmpty()) error("部分应用重启失败：${failed.joinToString("; ")}")
         }
+    }
+
+    /**
+     * Read the apps ticked in LSPosed Manager for this module. The manager
+     * keeps its per-user scope in modules_config.db; we copy the DB (and its
+     * WAL) to our own cache with root and query it through Android's SQLite.
+     */
+    private fun readLsposedScope(context: Context): List<String> {
+        val installed = { pkg: String ->
+            pkg != "system" &&
+                pkg != context.packageName &&
+                runCatching {
+                    context.packageManager.getApplicationInfo(pkg, 0)
+                    true
+                }.getOrDefault(false)
+        }
+        try {
+            val dir = File(context.cacheDir, "lsposed_scope")
+            if (dir.exists()) dir.deleteRecursively()
+            if (!dir.mkdirs()) return fallbackScope(context, installed)
+            val root = "/data/adb/lspd/config"
+            val uid = android.os.Process.myUid()
+            val copy = RootShell.exec(
+                "cp $root/modules_config.db '${dir.absolutePath}/modules_config.db' " +
+                    "&& (cp $root/modules_config.db-wal '${dir.absolutePath}/modules_config.db-wal' 2>/dev/null || true) " +
+                    "&& (cp $root/modules_config.db-shm '${dir.absolutePath}/modules_config.db-shm' 2>/dev/null || true) " +
+                    "&& chown $uid:$uid '${dir.absolutePath}'/* " +
+                    "&& chmod 600 '${dir.absolutePath}'/*",
+            )
+            if (!copy.ok) return fallbackScope(context, installed)
+            val found = mutableListOf<String>()
+            val db = SQLiteDatabase.openDatabase(
+                File(dir, "modules_config.db").absolutePath,
+                null,
+                SQLiteDatabase.OPEN_READONLY,
+            )
+            db.rawQuery(
+                "SELECT app_pkg_name FROM scope WHERE module_pkg_name = ? AND user_id = ?",
+                arrayOf(context.packageName, (android.os.Process.myUid() / 100000).toString()),
+            ).use { cursor ->
+                while (cursor.moveToNext()) {
+                    val pkg = cursor.getString(0)
+                    if (installed(pkg) && pkg !in found) found.add(pkg)
+                }
+            }
+            db.close()
+            if (found.isNotEmpty()) return found
+        } catch (_: Throwable) {
+            // Fall back to the static scope declared in the module manifest.
+        }
+        return fallbackScope(context, installed)
+    }
+
+    private fun fallbackScope(
+        context: Context,
+        installed: (String) -> Boolean,
+    ): List<String> {
+        return context.resources.getStringArray(R.array.xposedscope)
+            .filter(installed)
+            .distinct()
     }
 
     /**

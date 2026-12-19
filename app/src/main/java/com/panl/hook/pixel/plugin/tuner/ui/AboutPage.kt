@@ -63,6 +63,8 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun AboutPage(
     snackbarHostState: SnackbarHostState,
+    busy: Boolean,
+    onRestartScopedApps: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -159,6 +161,12 @@ internal fun AboutPage(
                                 openUrl(url, "没有可用的浏览器来打开下载页面。")
                             }
                         },
+                    )
+                }
+                item(key = "about_restart_scope") {
+                    RestartScopedAppsCard(
+                        busy = busy,
+                        onClick = onRestartScopedApps,
                     )
                 }
             }
@@ -347,6 +355,56 @@ private fun UpdateCard(
                         Text(if (available.downloadUrl != null) "下载 APK" else "查看发布页")
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RestartScopedAppsCard(
+    busy: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        onClick = onClick,
+        enabled = !busy,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = scheme.surfaceContainerLow,
+            contentColor = scheme.onSurface,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AboutBadge(
+                iconRes = R.drawable.ic_refresh,
+                tint = scheme.onTertiaryFixedVariant,
+                container = scheme.tertiaryFixed,
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "重启作用域勾选的APP",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "重启 LSPosed 作用域中勾选的应用。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            if (busy) {
+                Spacer(Modifier.width(8.dp))
+                CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.dp,
+                )
             }
         }
     }
