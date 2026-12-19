@@ -10,21 +10,126 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import java.util.Locale
 
-enum class AppLanguageOption(val storageValue: String) {
-    FollowSystem("system"),
-    SimplifiedChinese("zh-CN"),
-    English("en"),
+data class AppLanguageOption(
+    val tag: String,
+    val nativeName: String,
+)
+
+object AppLanguages {
+    const val SYSTEM_TAG = "system"
+    val systemDefault = AppLanguageOption(SYSTEM_TAG, "")
+
+    val suggested: List<AppLanguageOption> = listOf(
+        systemDefault,
+        AppLanguageOption("zh-Hant-HK", "繁體中文（香港）"),
+        AppLanguageOption("zh-Hans-HK", "简体中文（香港）"),
+        AppLanguageOption("zh-CN", "简体中文（中国）"),
+        AppLanguageOption("en-HK", "English (Hong Kong)"),
+        AppLanguageOption("en-US", "English (United States)"),
+    )
+
+    val all: List<AppLanguageOption> = listOf(
+        AppLanguageOption("zh-Hant", "繁體中文"),
+        AppLanguageOption("zh-Hans", "简体中文"),
+        AppLanguageOption("ja", "日本語"),
+        AppLanguageOption("zh-CN", "中文（中国）"),
+        AppLanguageOption("af", "Afrikaans"),
+        AppLanguageOption("az-Latn", "Azərbaycan (latın)"),
+        AppLanguageOption("bs-Latn", "Bosanski (latinica)"),
+        AppLanguageOption("ca", "Català"),
+        AppLanguageOption("cs", "Čeština"),
+        AppLanguageOption("da", "Dansk"),
+        AppLanguageOption("de", "Deutsch"),
+        AppLanguageOption("et", "Eesti"),
+        AppLanguageOption("en", "English"),
+        AppLanguageOption("es", "Español"),
+        AppLanguageOption("eu", "Euskara"),
+        AppLanguageOption("fil", "Filipino"),
+        AppLanguageOption("fr", "Français"),
+        AppLanguageOption("gl", "Galego"),
+        AppLanguageOption("hr", "Hrvatski"),
+        AppLanguageOption("id", "Indonesia"),
+        AppLanguageOption("zu", "IsiZulu"),
+        AppLanguageOption("it", "Italiano"),
+        AppLanguageOption("sw", "Kiswahili"),
+        AppLanguageOption("lv", "Latviešu"),
+        AppLanguageOption("lt", "Lietuvių"),
+        AppLanguageOption("hu", "Magyar"),
+        AppLanguageOption("ms", "Melayu"),
+        AppLanguageOption("nl", "Nederlands"),
+        AppLanguageOption("nb", "Norsk bokmål"),
+        AppLanguageOption("uz-Latn", "O‘zbek (lotin)"),
+        AppLanguageOption("pl", "Polski"),
+        AppLanguageOption("pt", "Português"),
+        AppLanguageOption("ro", "Română"),
+        AppLanguageOption("sq", "Shqip"),
+        AppLanguageOption("sk", "Slovenčina"),
+        AppLanguageOption("sl", "Slovenščina"),
+        AppLanguageOption("sr-Latn", "Srpski (latinica)"),
+        AppLanguageOption("fi", "Suomi"),
+        AppLanguageOption("sv", "Svenska"),
+        AppLanguageOption("vi", "Tiếng Việt"),
+        AppLanguageOption("tr", "Türkçe"),
+        AppLanguageOption("el", "Ελληνικά"),
+        AppLanguageOption("be", "Беларуская"),
+        AppLanguageOption("bg", "Български"),
+        AppLanguageOption("ky", "Кыргызча"),
+        AppLanguageOption("kk", "Қазақ тілі"),
+        AppLanguageOption("mk", "Македонски"),
+        AppLanguageOption("mn", "Монгол"),
+        AppLanguageOption("ru", "Русский"),
+        AppLanguageOption("sr-Cyrl", "Српски (ћирилица)"),
+        AppLanguageOption("uk", "Українська"),
+        AppLanguageOption("ka", "ქართული"),
+        AppLanguageOption("hy", "Հայերեն"),
+        AppLanguageOption("he", "עברית"),
+        AppLanguageOption("ur", "اردو"),
+        AppLanguageOption("ar", "العربية"),
+        AppLanguageOption("fa", "فارسی"),
+        AppLanguageOption("am", "አማርኛ"),
+        AppLanguageOption("ne", "नेपाली"),
+        AppLanguageOption("hi", "हिन्दी"),
+        AppLanguageOption("as", "অসমীয়া"),
+        AppLanguageOption("bn", "বাংলা"),
+        AppLanguageOption("pa", "ਪੰਜਾਬੀ (ਗੁਰਮੁਖੀ)"),
+        AppLanguageOption("gu", "ગુજરાતી"),
+        AppLanguageOption("or", "ଓଡ଼ିଆ"),
+        AppLanguageOption("ta", "தமிழ்"),
+        AppLanguageOption("te", "తెలుగు"),
+        AppLanguageOption("kn", "ಕನ್ನಡ"),
+        AppLanguageOption("ml", "മലയാളം"),
+        AppLanguageOption("si", "සිංහල"),
+        AppLanguageOption("th", "ไทย"),
+        AppLanguageOption("lo", "ລາວ"),
+        AppLanguageOption("my", "မြန်မာ"),
+        AppLanguageOption("km", "ខ្មែរ"),
+        AppLanguageOption("ko", "한국어"),
+    )
+
+    private val knownOptions = suggested.drop(1) + all
+
+    fun optionForTag(tag: String): AppLanguageOption =
+        knownOptions.firstOrNull { it.tag == tag } ?: systemDefault
+
+    fun isKnownTag(tag: String): Boolean =
+        tag == SYSTEM_TAG || knownOptions.any { it.tag == tag }
 }
 
-enum class EffectiveLanguage {
-    Chinese,
-    English,
+data class EffectiveLanguage(
+    val code: String,
+    val translations: Map<String, String>? = null,
+) {
+    val isChinese: Boolean get() = code.startsWith("zh", ignoreCase = true)
+    val isSimplifiedChinese: Boolean
+        get() = code == "zh-Hans" || code == "zh-CN" || code == "zh-Hans-HK"
 }
 
-val LocalAppLanguageOption = staticCompositionLocalOf { AppLanguageOption.FollowSystem }
-val LocalAppLanguage = staticCompositionLocalOf { EffectiveLanguage.Chinese }
+val LocalAppLanguageOption = staticCompositionLocalOf { AppLanguages.systemDefault }
+val LocalAppLanguage = staticCompositionLocalOf { EffectiveLanguage("zh-Hans") }
 val LocalSetAppLanguage = staticCompositionLocalOf<(AppLanguageOption) -> Unit> { {} }
 
 private const val PREFS_NAME = "pixel_tuner_prefs"
@@ -32,16 +137,78 @@ private const val LANGUAGE_KEY = "app_language"
 
 fun readStoredLanguage(context: Context): AppLanguageOption {
     val stored = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        .getString(LANGUAGE_KEY, AppLanguageOption.FollowSystem.storageValue)
-    return AppLanguageOption.entries.firstOrNull { it.storageValue == stored }
-        ?: AppLanguageOption.FollowSystem
+        .getString(LANGUAGE_KEY, AppLanguages.SYSTEM_TAG)
+    return if (stored != null && AppLanguages.isKnownTag(stored)) {
+        AppLanguages.optionForTag(stored)
+    } else {
+        AppLanguages.systemDefault
+    }
 }
 
 private fun storeLanguage(context: Context, option: AppLanguageOption) {
     context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         .edit()
-        .putString(LANGUAGE_KEY, option.storageValue)
+        .putString(LANGUAGE_KEY, option.tag)
         .apply()
+}
+
+private object TranslationRepository {
+    private val cache = mutableMapOf<String, Map<String, String>>()
+
+    fun load(context: Context, code: String): Map<String, String> {
+        cache[code]?.let { return it }
+        val loaded = runCatching {
+            val jsonText = context.assets
+                .open("i18n/$code.json")
+                .bufferedReader()
+                .use { it.readText() }
+            val json = org.json.JSONObject(jsonText)
+            val result = mutableMapOf<String, String>()
+            val keys = json.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                result[key] = json.optString(key)
+            }
+            result
+        }.getOrDefault(emptyMap())
+        cache[code] = loaded
+        return loaded
+    }
+}
+
+private fun resolveSystemLanguageCode(locale: Locale): String {
+    val language = locale.language.lowercase(Locale.ROOT)
+    if (language == "zh") {
+        val script = locale.script
+        val country = locale.country.uppercase(Locale.ROOT)
+        val traditional = script.equals("Hant", ignoreCase = true) ||
+            (script.isEmpty() && (country == "TW" || country == "HK" || country == "MO"))
+        return if (traditional) "zh-Hant" else "zh-Hans"
+    }
+    if (language == "sr") {
+        return if (locale.script.equals("Latn", ignoreCase = true)) "sr-Latn" else "sr-Cyrl"
+    }
+    val normalized = when (language) {
+        "az" -> "az-Latn"
+        "bs" -> "bs-Latn"
+        "uz" -> "uz-Latn"
+        "iw" -> "he"
+        "in" -> "id"
+        "tl" -> "fil"
+        "no" -> "nb"
+        else -> language
+    }
+    return AppLanguages.all.firstOrNull { it.tag == normalized }?.tag ?: "en"
+}
+
+private fun loadEffectiveLanguage(context: Context, code: String): EffectiveLanguage {
+    return when {
+        code == "zh-Hans" || code == "zh-CN" || code == "zh-Hans-HK" ->
+            EffectiveLanguage(code, null)
+        code == "en" || code.startsWith("en-") ->
+            EffectiveLanguage(code, EnglishTexts)
+        else -> EffectiveLanguage(code, TranslationRepository.load(context, code))
+    }
 }
 
 @Composable
@@ -50,25 +217,21 @@ fun AppLanguageProvider(content: @Composable () -> Unit) {
     var option by remember { mutableStateOf(readStoredLanguage(context)) }
     val configuration = LocalConfiguration.current
     val locales = configuration.locales
-    val systemLanguage = if (locales.isEmpty) {
-        Locale.getDefault().language
+    val systemLocale = if (locales.isEmpty) Locale.getDefault() else locales[0]
+    val effectiveCode = if (option.tag == AppLanguages.SYSTEM_TAG) {
+        resolveSystemLanguageCode(systemLocale)
     } else {
-        locales[0].language
+        option.tag
     }
-    val effective = when (option) {
-        AppLanguageOption.FollowSystem -> {
-            if (systemLanguage.startsWith("zh", ignoreCase = true)) {
-                EffectiveLanguage.Chinese
-            } else {
-                EffectiveLanguage.English
-            }
-        }
-        AppLanguageOption.SimplifiedChinese -> EffectiveLanguage.Chinese
-        AppLanguageOption.English -> EffectiveLanguage.English
+    val effective = remember(effectiveCode) {
+        loadEffectiveLanguage(context, effectiveCode)
     }
+    val isRtl = effective.code == "ar" || effective.code == "he" ||
+        effective.code == "fa" || effective.code == "ur"
     CompositionLocalProvider(
         LocalAppLanguageOption provides option,
         LocalAppLanguage provides effective,
+        LocalLayoutDirection provides if (isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
         LocalSetAppLanguage provides { selected ->
             option = selected
             storeLanguage(context, selected)
@@ -84,10 +247,9 @@ fun tr(template: String, vararg args: Any?): String {
 }
 
 fun translate(language: EffectiveLanguage, template: String, vararg args: Any?): String {
-    var result = if (language == EffectiveLanguage.English) {
-        EnglishTexts[template] ?: template
-    } else {
-        template
+    var result = when {
+        language.isSimplifiedChinese -> template
+        else -> language.translations?.get(template) ?: EnglishTexts[template] ?: template
     }
     for (arg in args) {
         result = result.replaceFirst("%s", arg?.toString() ?: "")
@@ -100,35 +262,35 @@ fun translate(language: EffectiveLanguage, template: String, vararg args: Any?):
  * common prefixes so error snackbars also follow the selected app language.
  */
 fun localizeDataMessage(language: EffectiveLanguage, message: String): String {
-    if (language == EffectiveLanguage.Chinese) return message
-    EnglishTexts[message]?.let { return it }
-    Regex("^GitHub API 暂时不可用（HTTP (\\d+)）$").matchEntire(message)?.let {
-        return "GitHub API is temporarily unavailable (HTTP ${it.groupValues[1]})"
-    }
-    Regex("^无法写入系统设置（su 退出码 (\\d+)）$").matchEntire(message)?.let {
-        return "Unable to write system settings (su exit code ${it.groupValues[1]})"
-    }
-    Regex("^系统设置未生效：(.+) 期望 (.+)，实际 (.+)$").matchEntire(message)?.let {
-        return "Setting did not take effect: ${it.groupValues[1]} expected ${it.groupValues[2]}, got ${it.groupValues[3]}"
-    }
-    Regex("^系统设置未生效：(.+)$").matchEntire(message)?.let {
-        return "Setting did not take effect: ${it.groupValues[1]}"
-    }
-    Regex("^退出码 (\\d+)$").matchEntire(message)?.let {
-        return "exit code ${it.groupValues[1]}"
+    if (language.isSimplifiedChinese) return message
+    val direct = language.translations?.get(message) ?: EnglishTexts[message]
+    if (direct != null) return direct
+    val regexTemplates = listOf(
+        Regex("^GitHub API 暂时不可用（HTTP (\\d+)）$") to "GitHub API 暂时不可用（HTTP %s）",
+        Regex("^无法写入系统设置（su 退出码 (\\d+)）$") to "无法写入系统设置（su 退出码 %s）",
+        Regex("^系统设置未生效：(.+) 期望 (.+)，实际 (.+)$") to "系统设置未生效：%s 期望 %s，实际 %s",
+        Regex("^系统设置未生效：(.+)$") to "系统设置未生效：%s",
+        Regex("^退出码 (\\d+)$") to "退出码 %s",
+    )
+    for ((pattern, template) in regexTemplates) {
+        val match = pattern.matchEntire(message)
+        if (match != null) {
+            return translate(language, template, *match.groupValues.drop(1).toTypedArray())
+        }
     }
     val prefixes = listOf(
-        "网络连接失败：" to "Network error: ",
-        "检查更新失败：" to "Update check failed: ",
-        "操作失败：" to "Operation failed: ",
-        "重启失败：" to "Restart failed: ",
-        "部分应用重启失败：" to "Failed to restart some apps: ",
-        "无法读取状态栏设置：" to "Unable to read status bar settings: ",
+        "网络连接失败：",
+        "检查更新失败：",
+        "操作失败：",
+        "重启失败：",
+        "部分应用重启失败：",
+        "无法读取状态栏设置：",
     )
-    for ((chinese, english) in prefixes) {
-        if (message.startsWith(chinese)) {
-            val rest = message.removePrefix(chinese)
-            return english + (EnglishTexts[rest] ?: rest)
+    for (prefix in prefixes) {
+        if (message.startsWith(prefix)) {
+            val rest = message.removePrefix(prefix)
+            val restText = language.translations?.get(rest) ?: EnglishTexts[rest] ?: rest
+            return translate(language, prefix + "%s", restText)
         }
     }
     return message
@@ -236,6 +398,7 @@ private val EnglishTexts: Map<String, String> = mapOf(
     "部分应用重启失败：%s" to "Failed to restart some apps: %s",
     "没有找到可重启的 LSPosed 作用域应用" to "No LSPosed scoped apps to restart",
     "GitHub Release 缺少版本号" to "GitHub release is missing a version",
+    "GitHub API 暂时不可用（HTTP %s）" to "GitHub API is temporarily unavailable (HTTP %s)",
     "网络连接失败：%s" to "Network error: %s",
     "检查更新失败：%s" to "Update check failed: %s",
     "无法写入系统设置（su 退出码 %s）" to "Unable to write system settings (su exit code %s)",
@@ -256,4 +419,10 @@ private val EnglishTexts: Map<String, String> = mapOf(
     "重启作用域应用？" to "Restart scoped apps?",
     "将重启 LSPosed 作用域中勾选的应用。确定继续吗？" to "The apps selected in the LSPosed scope will be restarted. Continue?",
     "确认" to "Confirm",
+    "应用语言" to "App language",
+    "系统默认设置" to "System default",
+    "建议的语言" to "Suggested languages",
+    "所有语言" to "All languages",
+    "搜索语言" to "Search languages",
+    "未找到语言" to "No languages found",
 )
