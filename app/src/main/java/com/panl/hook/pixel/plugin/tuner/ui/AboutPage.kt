@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
@@ -109,7 +110,13 @@ internal fun AboutPage(
                 modifier = Modifier.padding(bottom = 84.dp),
             )
         },
-        topBar = { PageHeader(title = "关于", onBack = null) },
+        topBar = {
+            Spacer(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding(),
+            )
+        },
     ) { innerPadding ->
         val layoutDirection = LocalLayoutDirection.current
         Box(
@@ -154,14 +161,6 @@ internal fun AboutPage(
                         },
                     )
                 }
-                item(key = "about_footer") {
-                    Text(
-                        text = "Pixel Plugin Tuner 是面向 Pixel 测试机的 LSPosed 实验模块。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
             }
         }
     }
@@ -197,12 +196,6 @@ private fun AboutHero(currentVersion: String) {
         Spacer(Modifier.height(4.dp))
         Text(
             text = "版本 $currentVersion",
-            style = MaterialTheme.typography.bodyMedium,
-            color = scheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = "双面板、息屏显示与面板透明化",
             style = MaterialTheme.typography.bodyMedium,
             color = scheme.onSurfaceVariant,
         )
