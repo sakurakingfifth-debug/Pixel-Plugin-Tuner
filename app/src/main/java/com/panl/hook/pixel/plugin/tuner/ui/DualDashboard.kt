@@ -1,0 +1,668 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package com.panl.hook.pixel.plugin.tuner.ui
+
+import android.util.Log
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.panl.hook.pixel.plugin.tuner.R
+import com.panl.hook.pixel.plugin.tuner.data.SystemController
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private data class DashboardUiState(
+    val loading: Boolean = true,
+    val busy: Boolean = false,
+    val dualEnabled: Boolean = false,
+    val aodEnabled: Boolean = false,
+    val aodWallpaperEnabled: Boolean = false,
+    val transparentShadePanel: Boolean = true,
+    val hookOnline: Boolean = false,
+)
+
+private data class DashboardRead(
+    val dualEnabled: Boolean,
+    val aodEnabled: Boolean,
+    val aodWallpaperEnabled: Boolean,
+    val transparentShadePanel: Boolean,
+)
+
+private enum class AppPage {
+    Home,
+    SystemUi,
+    Aod,
+}
+
+@Composable
+fun DualDashboard(refreshKey: Int = 0) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var ui by remember { mutableStateOf(DashboardUiState()) }
+    var pageKey by rememberSaveable { mutableStateOf("home") }
+    var predictiveBack by remember { mutableStateOf(false) }
+    var backProgress by remember { mutableStateOf(0f) }
+    val currentPage = when (pageKey) {
+        "system_ui" -> AppPage.SystemUi
+        "aod" -> AppPage.Aod
+        else -> AppPage.Home
+    }
+    val transitionState = remember { SeekableTransitionState(currentPage) }
+    val transition = rememberTransition(transitionState, label = "page_transition")
+
+    fun showMessage(message: String) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    fun refresh() {
+        if (ui.busy) return
+        scope.launch {
+            val read = withContext(Dispatchers.IO) {
+                DashboardRead(
+                    dualEnabled = SystemController.readDualShade(context),
+                    aodEnabled = SystemController.readAodEnabled(context),
+                    aodWallpaperEnabled = SystemController.readAodWallpaperEnabled(context),
+                    transparentShadePanel = SystemController.readTransparentShadePanel(context),
+                )
+            }
+            if (ui.loading) {
+                ui = ui.copy(
+                    dualEnabled = read.dualEnabled,
+                    aodEnabled = read.aodEnabled,
+                    aodWallpaperEnabled = read.aodWallpaperEnabled,
+                    transparentShadePanel = read.transparentShadePanel,
+                )
+            }
+            val online = SystemController.isHookOnline(context)
+            ui = ui.copy(
+                loading = false,
+                dualEnabled = read.dualEnabled,
+                aodEnabled = read.aodEnabled,
+                aodWallpaperEnabled = read.aodWallpaperEnabled,
+                transparentShadePanel = read.transparentShadePanel,
+                hookOnline = online,
+            )
+        }
+    }
+
+    fun toggleDual(enable: Boolean) {
+        if (ui.busy) return
+        scope.launch {
+            ui = ui.copy(busy = true)
+            val result = SystemController.setDualShade(context, enable)
+            if (result.isSuccess) {
+                ui = ui.copy(busy = false, dualEnabled = enable)
+                showMessage(if (enable) "已开启双面板。" else "已关闭双面板。")
+                refresh()
+            } else {
+                ui = ui.copy(busy = false)
+                val reason = result.exceptionOrNull()?.message ?: "未知错误"
+                showMessage("操作失败：$reason")
+            }
+        }
+    }
+
+    fun toggleTransparentShadePanel(enable: Boolean) {
+        if (ui.busy) return
+        scope.launch {
+            ui = ui.copy(busy = true)
+            val result = SystemController.setTransparentShadePanel(context, enable)
+            if (result.isSuccess) {
+                ui = ui.copy(busy = false, transparentShadePanel = enable)
+                showMessage(if (enable) "已移除面板背景。" else "已恢复面板背景。")
+                refresh()
+            } else {
+                ui = ui.copy(busy = false)
+                val reason = result.exceptionOrNull()?.message ?: "未知错误"
+                showMessage("操作失败：$reason")
+            }
+        }
+    }
+
+    fun toggleAod(enable: Boolean) {
+        if (ui.busy) return
+        scope.launch {
+            ui = ui.copy(busy = true)
+            val result = SystemController.setAodEnabled(context, enable)
+            if (result.isSuccess) {
+                ui = ui.copy(busy = false, aodEnabled = enable)
+                showMessage(if (enable) "已开启熄屏显示。" else "已关闭熄屏显示。")
+                refresh()
+            } else {
+                ui = ui.copy(busy = false)
+                val reason = result.exceptionOrNull()?.message ?: "未知错误"
+                showMessage("操作失败：$reason")
+            }
+        }
+    }
+
+    fun toggleAodWallpaper(enable: Boolean) {
+        if (ui.busy) return
+        scope.launch {
+            ui = ui.copy(busy = true)
+            val result = SystemController.setAodWallpaperEnabled(context, enable)
+            if (result.isSuccess) {
+                ui = ui.copy(busy = false, aodWallpaperEnabled = enable)
+                showMessage(if (enable) "已开启锁屏壁纸显示。" else "已关闭锁屏壁纸显示。")
+                refresh()
+            } else {
+                ui = ui.copy(busy = false)
+                val reason = result.exceptionOrNull()?.message ?: "未知错误"
+                showMessage("操作失败：$reason")
+            }
+        }
+    }
+
+    fun restartSystemUi() {
+        if (ui.busy) return
+        scope.launch {
+            ui = ui.copy(busy = true)
+            val result = SystemController.restartSystemUi()
+            ui = ui.copy(busy = false)
+            if (result.isSuccess) {
+                showMessage("已请求重启系统界面。")
+                delay(3_000)
+                refresh()
+            } else {
+                val reason = result.exceptionOrNull()?.message ?: "未知错误"
+                showMessage("重启失败：$reason")
+            }
+        }
+    }
+
+    LaunchedEffect(refreshKey) {
+        if (refreshKey > 0) refresh()
+    }
+
+    LaunchedEffect(currentPage, predictiveBack) {
+        if (!predictiveBack &&
+            (transitionState.currentState != currentPage ||
+                transitionState.targetState != currentPage)
+        ) {
+            transitionState.animateTo(currentPage)
+        }
+    }
+
+    PredictiveBackHandler(enabled = currentPage != AppPage.Home) { backEvents ->
+        predictiveBack = true
+        backProgress = 0f
+        Log.d("PPTMotion", "predictive back started")
+        try {
+            backEvents.collect { event ->
+                backProgress = event.progress
+                Log.d("PPTMotion", "predictive back progress=${"%.2f".format(event.progress)}")
+            }
+            predictiveBack = false
+            pageKey = "home"
+            Log.d("PPTMotion", "predictive back committed")
+        } catch (e: CancellationException) {
+            predictiveBack = false
+            Log.d("PPTMotion", "predictive back cancelled")
+            throw e
+        }
+    }
+
+    LaunchedEffect(predictiveBack, backProgress) {
+        if (predictiveBack && currentPage != AppPage.Home) {
+            transitionState.seekTo(backProgress, AppPage.Home)
+        }
+    }
+
+    val hookAvailable = !ui.loading && ui.hookOnline
+
+    transition.AnimatedContent(
+        modifier = Modifier.fillMaxSize(),
+        transitionSpec = {
+            val entering = targetState != AppPage.Home
+            if (entering) {
+                (
+                    slideInHorizontally(
+                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                    ) { fullWidth -> fullWidth } + fadeIn(tween(220))
+                ) togetherWith (
+                    slideOutHorizontally(
+                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                    ) { fullWidth -> -fullWidth / 4 } + fadeOut(tween(180))
+                )
+            } else {
+                (
+                    slideInHorizontally(
+                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                    ) { fullWidth -> -fullWidth / 4 } + fadeIn(tween(220))
+                ) togetherWith (
+                    slideOutHorizontally(
+                        animationSpec = tween(320, easing = FastOutSlowInEasing),
+                    ) { fullWidth -> fullWidth } + fadeOut(tween(180))
+                )
+            }
+        },
+    ) { page ->
+        when (page) {
+            AppPage.Home -> FeaturePage(
+                title = "Pixel Plugin Tuner",
+                entries = homeEntries(
+                    busy = ui.busy,
+                    onOpenSystemUi = { pageKey = "system_ui" },
+                    onOpenAod = { pageKey = "aod" },
+                    onRestartSystemUi = ::restartSystemUi,
+                ),
+                snackbarHostState = snackbarHostState,
+                showOfflineNotice = !hookAvailable,
+            )
+            AppPage.SystemUi -> FeaturePage(
+                title = "系统界面",
+                entries = systemUiEntries(
+                    ui = ui,
+                    onToggleDual = ::toggleDual,
+                    onToggleTransparentShadePanel = ::toggleTransparentShadePanel,
+                ),
+                snackbarHostState = snackbarHostState,
+                showOfflineNotice = !hookAvailable,
+                onBack = { pageKey = "home" },
+            )
+            AppPage.Aod -> AodPage(
+                enabled = ui.aodEnabled,
+                wallpaperEnabled = ui.aodWallpaperEnabled,
+                loading = ui.loading,
+                busy = ui.busy,
+                snackbarHostState = snackbarHostState,
+                onBack = { pageKey = "home" },
+                onToggleAod = ::toggleAod,
+                onToggleWallpaper = ::toggleAodWallpaper,
+            )
+        }
+    }
+}
+
+private fun homeEntries(
+    busy: Boolean,
+    onOpenSystemUi: () -> Unit,
+    onOpenAod: () -> Unit,
+    onRestartSystemUi: () -> Unit,
+): List<FeatureEntry> = listOf(
+    FeatureEntry.Action(
+        id = "system_ui_category",
+        title = "系统界面",
+        description = "双面板开关与预览",
+        iconRes = R.drawable.ic_split_panel,
+        tone = FeatureTone.Primary,
+        enabled = !busy,
+        onClick = onOpenSystemUi,
+    ),
+    FeatureEntry.Action(
+        id = "aod_category",
+        title = "息屏",
+        description = "熄屏显示与锁屏壁纸",
+        iconRes = R.drawable.ic_aod_clock,
+        tone = FeatureTone.Secondary,
+        enabled = !busy,
+        onClick = onOpenAod,
+    ),
+    FeatureEntry.Action(
+        id = "restart_systemui",
+        title = "重启系统界面",
+        description = "让模块更改生效。",
+        iconRes = R.drawable.ic_refresh,
+        tone = FeatureTone.Tertiary,
+        enabled = !busy,
+        onClick = onRestartSystemUi,
+    ),
+)
+
+private fun systemUiEntries(
+    ui: DashboardUiState,
+    onToggleDual: (Boolean) -> Unit,
+    onToggleTransparentShadePanel: (Boolean) -> Unit,
+): List<FeatureEntry> = listOf(
+    FeatureEntry.Toggle(
+        id = "dual_shade",
+        title = "双面板",
+        description = "通知与快捷设置各自独立展开。",
+        iconRes = R.drawable.ic_split_panel,
+        tone = FeatureTone.Primary,
+        checked = ui.dualEnabled,
+        busy = ui.busy,
+        enabled = !ui.loading,
+        onCheckedChange = onToggleDual,
+        preview = { DualShadePreview(enabled = ui.dualEnabled) },
+    ),
+    FeatureEntry.Toggle(
+        id = "transparent_shade_panel",
+        title = "移除面板背景",
+        description = "去掉通知与控制中心的面板底色，保留卡片底色。",
+        iconRes = R.drawable.ic_panel_bg_off,
+        tone = FeatureTone.Secondary,
+        checked = ui.transparentShadePanel,
+        busy = ui.busy,
+        enabled = !ui.loading,
+        onCheckedChange = onToggleTransparentShadePanel,
+    ),
+)
+
+@Composable
+internal fun PageHeader(
+    title: String,
+    onBack: (() -> Unit)?,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .statusBarsPadding(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (onBack != null) {
+                FilledTonalIconButton(
+                    onClick = onBack,
+                    modifier = Modifier.size(40.dp),
+                    colors = IconButtonDefaults.filledTonalIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_back),
+                        contentDescription = "返回",
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FeaturePage(
+    title: String,
+    entries: List<FeatureEntry>,
+    snackbarHostState: SnackbarHostState,
+    showOfflineNotice: Boolean,
+    onBack: (() -> Unit)? = null,
+) {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            PageHeader(
+                title = title,
+                onBack = onBack,
+            )
+        },
+    ) { innerPadding ->
+        val layoutDirection = LocalLayoutDirection.current
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    start = innerPadding.calculateStartPadding(layoutDirection),
+                    top = innerPadding.calculateTopPadding(),
+                    end = innerPadding.calculateEndPadding(layoutDirection),
+                ),
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 6.dp,
+                    bottom = 32.dp + innerPadding.calculateBottomPadding(),
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (showOfflineNotice) {
+                    item(key = "hook_warning") {
+                        HookOfflineNotice()
+                    }
+                }
+                item(key = "feature_entries") {
+                    FeatureEntryList(entries)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HookOfflineNotice() {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = scheme.errorContainer,
+        contentColor = scheme.onErrorContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_bolt),
+                contentDescription = null,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(20.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = "系统界面 Hook 未生效",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "请在 LSPosed 中启用本模块并重启系统界面。",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeatureEntryList(entries: List<FeatureEntry>) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        entries.forEach { entry ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            ) {
+                when (entry) {
+                    is FeatureEntry.Toggle -> {
+                        entry.preview?.invoke()
+                        ToggleFeatureRow(entry)
+                    }
+                    is FeatureEntry.Action -> ActionFeatureRow(entry)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToggleFeatureRow(entry: FeatureEntry.Toggle) {
+    val scheme = MaterialTheme.colorScheme
+    val interactive = entry.enabled && !entry.busy
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(
+                value = entry.checked,
+                enabled = interactive,
+                role = Role.Switch,
+                onValueChange = entry.onCheckedChange,
+            )
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FeatureIcon(iconRes = entry.iconRes, tone = entry.tone)
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = entry.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = entry.description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(10.dp))
+        if (entry.busy) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(22.dp),
+                strokeWidth = 2.dp,
+            )
+        } else {
+            Switch(
+                checked = entry.checked,
+                onCheckedChange = null,
+                enabled = entry.enabled,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActionFeatureRow(entry: FeatureEntry.Action) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                enabled = entry.enabled,
+                role = Role.Button,
+                onClick = entry.onClick,
+            )
+            .padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FeatureIcon(iconRes = entry.iconRes, tone = entry.tone)
+        Spacer(Modifier.width(14.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = entry.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = entry.description,
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun FeatureIcon(iconRes: Int, tone: FeatureTone) {
+    val scheme = MaterialTheme.colorScheme
+    // Fixed tonal tokens stay pastel in both schemes, like the circular
+    // category badges in the Pixel Settings list.
+    val (container, content) = when (tone) {
+        FeatureTone.Primary -> scheme.primaryFixed to scheme.onPrimaryFixedVariant
+        FeatureTone.Secondary -> scheme.secondaryFixed to scheme.onSecondaryFixedVariant
+        FeatureTone.Tertiary -> scheme.tertiaryFixed to scheme.onTertiaryFixedVariant
+    }
+    Surface(
+        shape = CircleShape,
+        color = container,
+        contentColor = content,
+        modifier = Modifier.size(44.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+    }
+}

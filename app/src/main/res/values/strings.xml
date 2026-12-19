@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pixel Plugin Tuner</string>
+    <string name="xposed_description">恢复系统隐藏的 Dual Shade 双面板，让通知与快捷设置从屏幕两侧各自独立展开。仅修改运行时逻辑，不修改系统分区。</string>
+</resources>

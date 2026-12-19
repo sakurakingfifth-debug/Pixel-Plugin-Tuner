@@ -1,0 +1,39 @@
+Desktop icon / theme-switch verification (Pixel Plugin Tuner 1.2.1; icon code unchanged in 1.3.0–1.3.5)
+Date: 2026-12-19 (Asia/Shanghai)
+
+Resources
+- source SVG: C:\Users\sakur\Downloads\Telegram Desktop\Designtools.svg (24x24, five paths, two with fill-opacity 0.4)
+- adaptive foreground: scale 1.8, translate 32.4dp on the 108dp canvas -> 43.2dp glyph box, ~38dp visible artwork
+- light: background #FFFFFFFF, glyph #FF707070
+- dark:  background #FF707070, glyph #FFFFFFFF
+- aapt2: color/ic_launcher_background default #FFFFFFFF / night #FF707070;
+          color/ic_launcher_foreground default #FF707070 / night #FFFFFFFF
+
+Launcher verification
+- Pixel Launcher caches a single icon bitmap per package. Reinstalling in light mode showed
+  the light icon in the launcher; switching to dark left that cached light bitmap unchanged.
+- Two fixed-icon launcher aliases are used instead:
+  .LauncherLight (enabled in light mode) and .LauncherDark (enabled in dark mode).
+  They target .LauncherEntry, a transparent, noHistory trampoline with its own taskAffinity,
+  which opens the real .MainActivity as an explicit new task.
+- While in light mode:
+  `cmd uimode night yes` -> SystemUI log: "[DualQuickPanel] launcher icon -> dark"
+  dumpsys package: disabledComponents=LauncherLight, enabledComponents=LauncherDark
+  Launcher app list screenshot: gray circle background + white glyph (icon-dark.png)
+- While in dark mode:
+  `cmd uimode night no` -> SystemUI log: "[DualQuickPanel] launcher icon -> light"
+  Launcher app list screenshot: white circle background + gray glyph (icon-light.png)
+- Tapping the alias icon in the launcher opens .MainActivity (not the alias activity).
+- With the app in the foreground (MainActivity task t373), switching light -> dark kept
+  MainActivity t373 as topResumedActivity and mCurrentFocus; the app did not close or crash.
+- `logcat -b crash` was empty after the switch tests.
+
+Last captured final state
+- Android UI mode: night (yes)
+- Enabled alias: com.panl.hook.pixel.plugin.tuner.LauncherDark
+- Disabled alias: com.panl.hook.pixel.plugin.tuner.LauncherLight
+
+Revalidated on 1.3.0 (2026-12-19):
+- system light -> dark while on the System UI page emitted
+  "[DualQuickPanel] launcher icon -> light" then "-> dark" from SystemUI pid 28886.
+- The final dark-mode detail page stayed foreground across the change.

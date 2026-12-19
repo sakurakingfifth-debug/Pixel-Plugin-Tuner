@@ -1,0 +1,78 @@
+Pixel Plugin Tuner 1.3.5 — Settings-style feature-centre + AOD layout verification
+Device: Pixel 9 Pro XL, Android 17 / API 37, 1344x2992, override density 524
+
+Page structure (verified with uiautomator dumps and screenshots)
+- Root: Settings-style page header with the large bold title "Pixel Plugin
+  Tuner" (headlineMedium 27sp; 64dp row below the status bar), followed by
+  three individual 24dp-radius cards:
+  "系统界面" / summary "双面板开关与预览"
+  "息屏" / summary "熄屏显示与锁屏壁纸"
+  "重启系统界面" / summary "让模块更改生效。"
+- Tap "系统界面" -> detail page with a large bold "系统界面" title, a circular
+  tonal back button on its left (40dp, content-description 返回), and exactly
+  two cards: "双面板" (preview + title + summary + Switch) and "移除面板背景"
+  (icon + title + summary + Switch; default checked=true).
+- The 双面板 card contains a top preview powered by the native Settings Lottie
+  (separate animation when on, combined animation when off), followed by its
+  title/description/Switch in the same card. See lottie-verification.txt.
+- The 移除面板背景 card summary is "去掉通知与控制中心的面板底色，保留卡片底色。"
+  Its Switch is enabled=true, checked=true with pixel_tuner_transparent_shade_panel=1;
+  toggled off it becomes checked=false and the value is 0. See
+  panel-background-verification.txt.
+- The "通知和快捷设置" entry card was removed in 1.3.2; neither the root nor the
+  System UI detail shows that text in uiautomator.
+- Tap "息屏" -> page titled "熄屏显示" with the same circular back button, a
+  description ("在屏幕处于关闭状态时显示时间、日期等信息"), the native three-state
+  preview illustration, a filled "熄屏显示" switch card ("启用后会增加耗电量"),
+  a "壁纸选项" heading, and a "显示锁屏壁纸" switch card ("使用“熄屏显示”功能时，
+  显示锁屏壁纸"). Both switches were checked=true with secure keys 1/1.
+- AOD illustration: native Settings lottie_view bounds are 1186x864 px at
+  density 524 (362dp x 264dp). Our Image is 362.4dp x 263.9dp by using the
+  same 412:300 vector, 16dp page padding plus 8dp horizontal inset and 6dp
+  vertical inset. The extra Settings backdrop path is not drawn.
+- No device, Root, LSPosed, hook or scope diagnostics are shown on any page.
+  A hook warning is rendered only when the handshake fails.
+
+Navigation and state
+- Tap "系统界面" -> detail (texts: 系统界面 / 双面板); top-left circular back
+  button -> root (texts: Pixel Plugin Tuner / 系统界面 / 息屏 / 重启系统界面).
+- Tap "息屏" -> AOD page; its top-left circular back button -> root; re-entering
+  works and state is retained.
+- Predictive back from the AOD page: cancel stays on the AOD page; completed
+  left-edge swipe returns to root. See motion-verification.txt.
+- Switching system dark -> light -> dark while on the AOD page keeps the app
+  foreground and both switches checked=true (rememberSaveable pageKey).
+- Toggle inside the System UI detail (code unchanged since 1.3.2): dual_shade
+  1 -> 0 -> 1, Switch checked false/true; the Lottie preview follows it.
+- 移除面板背景 toggle inside the System UI detail: 1 -> 0 -> 1; Switch checked
+  true/false/true; the notification and quick-settings outer panel backdrops
+  disappear when 1 and return when 0 (next time the panel is expanded). In
+  merged single-shade mode (dual_shade=0) the same switch also removes the
+  lower rounded notification scrim; both merge-style and dual-style checks are
+  in panel-background-verification.txt.
+- AOD switch regression details are in aod-verification.txt.
+
+Final screenshots
+- screenshots/home-dark.png / home-light.png (root, three cards)
+- screenshots/system-ui-dark.png / system-ui-light.png (双面板 + 移除面板背景)
+- screenshots/aod-dark.png / aod-light.png (AOD page, main + wallpaper on)
+- screenshots/panel-notifications.png / panel-quick-settings.png (background removed)
+- screenshots/panel-notifications-original.png / panel-quick-settings-original.png
+- screenshots/panel-merged.png / panel-merged-original.png (merged single-shade)
+- screenshots/predictive-back-mid.png (mid-gesture from AOD to root)
+
+Maintenance and theme
+- Existing SystemUI restart / launcher alias checks passed in 1.3.0-1.3.2;
+  launcher icon and module hooks are unchanged in 1.3.5 (see icon-state.txt and
+  hook-log.txt).
+- The final 1.3.5 build produced no App/SystemUI crash. A first probe of the
+  merged-scrim hook crashed SystemUI once because it returned a raw Long
+  instead of a boxed Compose Color; this was fixed (Color.box-impl(0L)) and
+  re-tested. An earlier extended session also had only unrelated
+  com.android.vending isolated APK scanner crashes caused by a missing PUI
+  overlay file. After the final clean install the crash buffer is empty. See
+  crash-buffer.txt and panel-background-verification.txt.
+- Window flags: EDGE_TO_EDGE_ENFORCED FIT_INSETS_CONTROLLED, fitSides= empty.
+- Version: versionCode=11 / versionName=1.3.5.
+- Navigation uses three pages (Home / SystemUi / Aod) with animated transitions
+  and PredictiveBackHandler; see motion-verification.txt.

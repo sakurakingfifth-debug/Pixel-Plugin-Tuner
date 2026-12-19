@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#FFFFFFFF</color>
+    <color name="ic_launcher_foreground">#FF707070</color>
+    <color name="ic_launcher_light_background">#FFFFFFFF</color>
+    <color name="ic_launcher_dark_background">#FF707070</color>
+    <color name="aod_on_secondary_fixed">@android:color/system_on_secondary_fixed_light</color>
+    <color name="aod_on_primary_fixed_variant">@android:color/system_on_primary_fixed_variant_light</color>
+    <color name="aod_on_primary_fixed">@android:color/system_on_primary_fixed_light</color>
+</resources>

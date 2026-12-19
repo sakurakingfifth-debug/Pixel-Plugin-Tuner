@@ -1,0 +1,7 @@
+﻿UIMODE=Night mode: no
+ALIASES:
+      disabledComponents:
+        com.panl.hook.pixel.plugin.tuner.LauncherDark
+      enabledComponents:
+        com.panl.hook.pixel.plugin.tuner.LauncherLight
+

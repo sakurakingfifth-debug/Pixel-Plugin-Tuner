@@ -1,0 +1,34 @@
+﻿Pixel Plugin Tuner 1.3.8 — unavailable QS tile contrast folded into 移除面板背景
+
+Built clean with :app:clean :app:assembleDebug; installed versionCode=14 versionName=1.3.8.
+Verified on Pixel 9 Pro XL (komodo), Android 17 / API 37, 2026-12-19.
+
+1.3.8 changes:
+  - Unavailable tile colors: hook TileDefaults.getColorForState(TileUiState, boolean, Composer, int).
+    getColorForState is the real composable entry; unavailableTileColors is only an inlined trace name.
+    visualState is read from TileUiState; only values other than inactive(1) and active(2) are overridden.
+  - Keep original unavailable background / iconBackground.
+    label + icon = chosen foreground at 80% alpha; secondaryLabel = chosen foreground at 65% alpha.
+    Same hook returns the original TileColors when 移除面板背景 is off.
+  - Backdrop luminance uses WCAG relative luminance and the black/white equal-contrast threshold 0.179
+    (instead of sRGB average threshold 0.5).
+  - Sampling waits 800ms after shade content appears to avoid opening animation frames; a keyguard
+    lock/unlock transition starts a fresh sampling window so the light/dark backdrop is re-evaluated.
+
+Verified results:
+  - Dark forest home wallpaper, dual QS: 省电模式 不可用 primary label/icon and secondary label are light;
+    available tiles and their cards unchanged; screenshot contrast-unavailable-dark.png.
+  - Light Pixel Plugin Tuner app page, dual QS after sampling flips: same unavailable tile labels turn dark;
+    screenshot contrast-unavailable-light.png.
+  - Unlock/lock while QS remains open: sampling reruns (log: measuredBackgroundLight null -> new value).
+  - All contrast hooks installed in final process 19011; logcat -b crash empty; SystemUI running.
+  - Prior 1.3.7 checks remain: merged header/section labels/QS footer, dual QS carrier row, SecurityInfo,
+    toolbar icons, DEV, and page dots all follow sampled backdrop polarity.
+
+Log evidence:
+  [DualQuickPanel] unavailable-tile contrast hook installed
+  [DualQuickPanel] sampled backdrop relative luminance=0.028 light=false
+  [DualQuickPanel] sampled backdrop relative luminance=... (light=true on light app / Telegram page)
+  [DualQuickPanel] shade foreground -> light (... measuredBackgroundLight=false)
+  [DualQuickPanel] shade foreground -> dark (... measuredBackgroundLight=true)
+

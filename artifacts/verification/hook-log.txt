@@ -1,0 +1,10 @@
+﻿I/LSPosedFramework(13150): (com.android.systemui)[com.panl.hook.pixel.plugin.tuner,XposedBridge,335e-1a28d717310-2-1,0,1] [DualQuickPanel] shade panel background hook installed
+I/LSPosedFramework(13150): (com.android.systemui)[com.panl.hook.pixel.plugin.tuner,XposedBridge,335e-1a28d717310-2-2,0,1] [DualQuickPanel] notification scrim background hook installed
+I/LSPosedFramework(13150): (com.android.systemui)[com.panl.hook.pixel.plugin.tuner,XposedBridge,335e-1a28d717310-2-3,0,1] [DualQuickPanel] SystemUI hooks installed (shadeMode=true)
+I/LSPosedFramework(13150): (com.android.systemui)[com.panl.hook.pixel.plugin.tuner,XposedBridge,335e-1a28d717310-2-4,0,1] [DualQuickPanel] Dual Shade overlays registered
+I/LSPosedFramework(13150): (com.android.systemui)[com.panl.hook.pixel.plugin.tuner,XposedBridge,335e-1a28d717310-2-5,0,1] [DualQuickPanel] Dual Shade overlays registered
+I/LSPosedFramework(13150): (com.android.systemui)[com.panl.hook.pixel.plugin.tuner,XposedBridge,335e-1a28d717310-2-6,0,1] [DualQuickPanel] Dual Shade overlays registered
+I/LSPosedFramework(13150): (com.android.systemui)[com.panl.hook.pixel.plugin.tuner,XposedBridge,335e-1a28d717310-2-7,0,1] [DualQuickPanel] launcher icon -> light
+I/LSPosedFramework(13150): (com.android.systemui)[com.panl.hook.pixel.plugin.tuner,XposedBridge,335e-1a28d717310-2-8,0,1] [DualQuickPanel] Dual Shade overlays registered
+I/LSPosedFramework(13150): (com.android.systemui)[com.panl.hook.pixel.plugin.tuner,XposedBridge,335e-1a28d717310-2-9,0,1] [DualQuickPanel] Dual Shade overlays registered
+I/LSPosedFramework(13150): (com.android.systemui)[com.panl.hook.pixel.plugin.tuner,XposedBridge,335e-1a28d717310-2-a,0,1] [DualQuickPanel] Dual Shade overlays registered

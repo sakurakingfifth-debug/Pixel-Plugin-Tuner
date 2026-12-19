@@ -1,0 +1,73 @@
+Pixel Plugin Tuner 1.3.5 — 息屏 / Always-on Display page verification
+Device: Pixel 9 Pro XL, Android 17 / API 37, 1344x2992, override density 524
+
+Native Settings source inspected from the device
+- Activity: com.android.settings.display.AmbientDisplayAlwaysOnActivity ->
+  CatalystSettingsActivity("ambient_display_always_on_screen", ...).
+- Screen: AmbientDisplayAlwaysOnPreferenceScreen.
+- Main switch: AmbientDisplayMainSwitchPreference / AmbientDisplayStorage use
+  Settings.Secure "doze_always_on" (1 on / 0 off).
+- Wallpaper switch: AmbientWallpaperPreference uses Settings.Secure
+  "doze_always_on_wallpaper_enabled" (default false).
+  Its isEnabled() depends on "doze_always_on"; dependencies = main switch.
+- Wallpaper option visibility: Settings gates it on a framework bool
+  (user-provided requirement: android:bool/config_dozeSupportsAodWallpaper;
+  true = enabled). On this device:
+    adb shell cmd overlay lookup --user 0 android android:bool/config_dozeSupportsAodWallpaper
+    -> true
+  App reads the same runtime bool via Resources.getIdentifier and hides the
+  whole "壁纸选项" section when it is false.
+- Illustration: AmbientDisplayIllustration.updateImage selects
+  ambient_display_off, ambient_display_no_wallpaper or
+  ambient_display_with_wallpaper from (main, wallpaper, supports-wallpaper).
+
+App implementation
+- Root gets a third card "息屏" (clock vector icon) with summary
+  "熄屏显示与锁屏壁纸". Tapping it opens AodPage, title "熄屏显示".
+- AodPage: intro text, native preview vector, main switch card, wallpaper
+  heading "壁纸选项", wallpaper switch card. It uses the app's settings-style
+  large header and circular tonal back button.
+- Preview drawables converted from Settings APK
+  res/drawable/ambient_display_{off,no_wallpaper,with_wallpaper}.xml into
+  res/drawable/aod_preview_{off,no_wallpaper,with_wallpaper}.xml
+  (tools/convert_aod_drawables.py). Color references remapped to dynamic
+  Android colors: system_accent1_100 plus values/values-night aliases for
+  system_on_primary_fixed*, system_on_secondary_fixed*. The outer backdrop
+  path was removed because our page uses surface background (Settings page
+  background is surfaceContainer).
+- Size match: native lottie_view bounds 1186x864 px at density 524
+  (362.1dp x 263.8dp). App image is inside 16dp page padding plus 8dp
+  horizontal inset, aspect 412:300 -> 362.4dp x 263.9dp; plus 6dp vertical
+  inset so the layout height is preserved.
+- SystemController: setAodEnabled / setAodWallpaperEnabled write the two
+  Secure keys (Settings.Secure.putInt or root fallback). Reading
+  doze_always_on_wallpaper_enabled as a normal app throws SecurityException
+  ("Settings key ... is not readable" on Android 12+); readSecureInt falls
+  back to root `settings get secure <key>` for these known constants. This was
+  found on-device: before the fix the wallpaper switch read false and the
+  post-write check reported "实际 -1" although adb showed setting=1.
+
+On-device checks (uiautomator dumps + adb settings values)
+- Before: doze_always_on=1, doze_always_on_wallpaper_enabled=1; AodPage shows
+  both Switches checked=true, enabled=true. Preview 09:30 with wallpaper shapes.
+- Tap wallpaper row: setting 1 -> 0; Switch checked=false, enabled=true; preview
+  changes to black phone + 09:30 clock (no wallpaper). Snackbar "已关闭锁屏壁纸显示。"
+- Tap wallpaper row again: setting 0 -> 1; Switch checked=true; preview returns
+  to the wallpaper version.
+- Tap main row: doze_always_on 1 -> 0; main Switch false; wallpaper Switch stays
+  checked=true but enabled=false; preview becomes black phone with no clock.
+- Tap main row again: doze_always_on 0 -> 1; wallpaper enabled=true and still
+  checked=true (its secure key was not altered); preview returns to wallpaper.
+  Final settings: doze_always_on=1, doze_always_on_wallpaper_enabled=1.
+- Dark and light themes both render correctly with dynamic palette. The AOD page
+  stayed foreground across light -> dark with both switches true.
+- Navigation: AOD top-left back -> root; predictive back cancel stays on AOD
+  (texts 息屏显示 / 壁纸选项 / 显示锁屏壁纸); completed swipe returns to root.
+- App is 1.3.5 (versionCode 11). No app/SystemUI crash; see crash-buffer.txt.
+
+Working evidence screenshots (D:\DualQuickPanel\screenshots)
+- v133-aod_on_restored.png (main+wallpaper on; 09:30 + wallpaper)
+- v133-aod_on_wpoff.png (main on, wallpaper off; black + 09:30)
+- v133-aod_off.png (main off; black, no clock; wallpaper switch disabled)
+- v133-aod-dark-final.png / v133-aod-light.png (final dark/light)
+- v133-aod-dark-size.png (size match after inset change)

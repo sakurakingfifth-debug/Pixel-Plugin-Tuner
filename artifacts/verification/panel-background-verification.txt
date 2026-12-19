@@ -1,0 +1,119 @@
+Pixel Plugin Tuner 1.3.5 — remove notification / quick-settings panel backdrop
+Device: Pixel 9 Pro XL, Android 17 / API 37, 1344x2992
+
+What was identified (not notification-card or tile backgrounds)
+- SystemUI class: com.android.systemui.shade.ui.ShadeColors
+- Method: public static final int shadePanel(Context, boolean, boolean)
+- Decompiled implementation:
+    return z ? (z2 ? ColorUtils.compositeColors(BlurPanelColors.panelColor(ctx),
+                    ctx.getResources().getColor(R.color.surface_variant_light, theme))
+                  : BlurPanelColors.panelColor(ctx))
+             : ctx.getColor(R.color.surface_highlight_light);
+- ShadePanelScrimKt.ShadePanelScrim uses this color for the element
+  Shade.Elements.BackgroundScrim with fillMaxSize / rectangle shape. The rounded
+  outer backdrop in the notification panel and the quick-settings panel is the
+  large background card the user marked. The same method serves both panels.
+- The individual notification cards and QS tile containers keep their own
+  backgrounds (notification_background / tile colors). The hook only replaces
+  this one color; screenshots show cards and tiles still drawn.
+
+Implementation
+- Hook: SystemUiHooks.hookShadePanelBackground() (XC_MethodHook after-hook on
+  ShadeColors.shadePanel(Context, boolean, boolean)).
+- Setting: Settings.Secure "pixel_tuner_transparent_shade_panel";
+  1 = remove backdrop, 0 = original. Default = 1.
+- Hook reads the setting on each shadePanel call. When 1, param.result is
+  android.graphics.Color.TRANSPARENT. When 0, the original value is untouched.
+- If the target class/method is missing, install() catches the Throwable, logs
+  "shade panel background hook unavailable", and keeps the other hooks running.
+- App: SystemController.readTransparentShadePanel / setTransparentShadePanel;
+  "系统界面" gets a second card "移除面板背景" with summary
+  "去掉通知与控制中心的面板底色，保留卡片底色。" (FeatureEntry.Toggle).
+  Switch checked = remove background; default checked because setting default 1.
+- Take effect: closing and re-expanding the notification or quick-settings panel
+  is enough; no SystemUI restart is needed after toggling. The setting survives
+  a SystemUI restart.
+
+On-device verification
+- After installing 1.3.5 and restarting SystemUI, hook log (pid 5637/...) includes
+  "[DualQuickPanel] shade panel background hook installed".
+- System UI page uiautomator: two checkable rows, both checked=true/enabled=true:
+  dual shade [52,1332][1292,1583]; remove panel background [52,1603][1292,1923].
+  Tapping the second row (672,1763): setting 1 -> 0, Switch checked=false,
+  Snackbar "已恢复面板背景。". Tapping again: setting 0 -> 1, Switch checked=true,
+  Snackbar "已移除面板背景。". Final setting=1.
+- With setting 0, after collapsing and re-opening each panel:
+  * Notification panel: large pale rounded backdrop is present.
+  * Quick Settings panel: large pale rounded backdrop is present.
+  * All individual notification cards and tile containers remain.
+- With setting 1, after collapsing and re-opening each panel:
+  * Notification panel: large outer backdrop is gone; notification cards keep
+    their own opaque backgrounds over the blurred launcher/wallpaper.
+  * Quick Settings panel: large outer backdrop is gone; brightness slider,
+    connectivity tiles, rounded tile cards and labels remain.
+- The screenshots captured after a SystemUI restart with setting=1 confirm the
+  hook persists and works for both overlays.
+
+Evidence screenshots (D:\DualQuickPanel\screenshots; artifact copies under
+artifacts/screenshots)
+- v134_final_notif.png: notifications, setting=1 (removed)
+- v134_final_qs.png: quick settings, setting=1 (removed)
+- v134-notif-bg-on.png: notifications, setting=0 (original backdrop)
+- v134-qs-bg-on.png: quick settings, setting=0 (original backdrop)
+- v134-sys.png: System UI page with both cards and "移除面板背景" checked
+- v134-sys-bg-on.png: System UI page, Switch off (restored background)
+- v134_final_sys.png: final System UI detail page after state toggles
+- Main artifact copies: panel-notifications.png, panel-quick-settings.png,
+  panel-notifications-original.png, panel-quick-settings-original.png
+
+Regression / limits
+- No app or SystemUI crash during these checks (crash-buffer.txt records the
+  final buffer state). Existing dual shade, Lottie preview, AOD page and
+  predictive back behavior were not modified by this hook.
+- ShadeColors.shadePanel is also called by a few secondary SystemUI transitions
+  (BouncerToGone animation state and user-selection scene background). With the
+  switch on, those corresponding colors become transparent as well; the
+  notification cards and QS tile containers are not affected.
+- This targets Android 17 / API 37 on the test device. If a different build
+  lacks the method, the hook logs unavailable and the original background stays.
+
+1.3.5 addition — merged single-shade lower rounded scrim
+- Reproduced with dual_shade=0 (merged notification + Quick Settings shade) and
+  transparent_shade_panel=1. Even with the v1.3.4 shadePanel hook active, the
+  lower notification region still had a large rounded-top mask where the QS
+  section meets the notifications (same region as the user's screenshot).
+- Source: NotificationsKt.NestedScrollingNotificationPanel applies an
+  animatedBackground modifier. Its color lambda is the generated Kotlin class
+  com.android.systemui.notifications.ui.composable.
+  NotificationsKt$NestedScrollingNotificationPanel$7$3$1. The bytecode obtains
+  LocalAndroidColorScheme.current.surfaceEffect0 (AndroidColorScheme field) and
+  returns it as a boxed Compose Color. The shape comes from ShadeScrimRounding's
+  top/bottom rounding; this is the lower rounded mask, not a notification card.
+- New hook: SystemUiHooks.hookNotificationScrimBackground() hooks that lambda's
+  invoke(). If the shared setting pixel_tuner_transparent_shade_panel == 1 it
+  returns a boxed Compose Color created by Color.box-impl(0L). Note: returning a
+  raw Long is wrong (Compose Color is a value class); an initial probe caused
+  ClassCastException in BackgroundNode.draw and was fixed by using box-impl.
+- The shared setting is now cached in a volatile field and refreshed by a
+  ContentObserver registered in SystemUI's Application.onCreate; both the
+  ShadeColors hook and this lambda hook read the cache. Runtime log showed
+  "transparent shade panel = false" then "= true" while toggling, without a
+  SystemUI restart.
+- Device checks on 1.3.5 (dual_shade=0, unlocked):
+  * setting=1 → merged shade with QS on top and notifications below. The QS
+    tiles keep their own rounded tile cards; every notification keeps its own
+    card background; the broad rounded mask covering the lower notification
+    area is gone and the launcher wallpaper is visible behind it.
+    Screenshots: v135_merged_unlocked1.png, v135-merged-bg-off.png.
+  * setting=0 → merged shade shows the original single large pale surface
+    behind both QS and notifications (the original combined style).
+    Screenshot: v135-merged-bg-on.png.
+  * setting=1 again → both the outer surface and lower scrim are removed again.
+  * regression: dual_shade=1 with setting=1 still shows both dual panels with
+    their outer backs removed and cards/tiles retained (v135-dual-notif.png,
+    v135-dual-qs.png). The new scrim hook did not change dual mode.
+- Artifact screenshots: panel-merged.png (setting=1, removed) and
+  panel-merged-original.png (setting=0, original).
+- Final crash buffer is empty; LSPosed logged System UI crashed 1 time after the
+  initial raw-Long probe, then loaded both hooks successfully with the
+  boxed-color fix. Final build runs without crash.

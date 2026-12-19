@@ -1,0 +1,53 @@
+Pixel Plugin Tuner 1.3.5 — native Settings shade preview inside the 双面板 card
+Device: Pixel 9 Pro XL, Android 17 / API 37, 1344x2992
+
+Source assets (copied from the device's SettingsGoogle APK)
+- SettingsGoogle.apk: /system_ext/priv-app/SettingsGoogle/SettingsGoogle.apk
+- res/raw/lottie_shade_panels_separate_ltr.json (44,002 bytes; frames 0-120)
+- res/raw/lottie_shade_panels_separate_rtl.json (43,732 bytes)
+- res/raw/lottie_shade_panels_combined_ltr.json (86,975 bytes; frames 107-216)
+- res/raw/lottie_shade_panels_combined_rtl.json (86,967 bytes)
+- Decompiled ShadePanelsFragment.setIllustrationForSelection originally picks
+  these R.raw resources and passes IllustrationType.LOTTIE_ANIMATION.
+- The same four JSON files now live in app/src/main/res/raw/.
+
+Integration
+- com.airbnb.android:lottie-compose:6.7.1; animations loop via
+  LottieConstants.IterateForever.
+- The preview is attached to FeatureEntry.Toggle.preview and rendered at the top
+  of the same 24dp-radius Card as the 双面板 title, description and Switch.
+  There is no separate preview card.
+- dual_shade=1 uses the separate Lottie; dual_shade=0 uses the combined Lottie.
+  RTL layout uses the *_rtl JSON variants; LTR uses *_ltr.
+- Original hard-coded dark palette arrays were replaced at runtime with the
+  current Material You ColorScheme roles (onPrimary, onPrimaryContainer,
+  primary, secondaryContainer, surface, outline, tertiaryFixedDim and
+  onTertiaryFixed) before parsing with LottieCompositionSpec.JsonString.
+
+On-device checks
+- First enter with dual_shade=1: the expanded 双面板 card displays the native
+  phone preview. Frames captured at 05:02 and 05:02+2s differ (QS tiles preview
+  then shade preview), proving the Lottie is advancing.
+- Toggle 1 -> 0: settings get secure dual_shade = 0; uiautomator Switch
+  checked=false; the preview switches to the combined animation; frames 2s
+  apart differ.
+- Toggle 0 -> 1: settings get secure dual_shade = 1; Switch checked=true; the
+  separate animation returns.
+- Dynamic colors: dark mode renders the preview with dark surface / pink-rose
+  primary / peach accent roles; light mode renders the same roles in light
+  Material You colors. Both are captured in screenshots/system-ui-dark.png and
+  screenshots/system-ui-light.png.
+- 1.3.2 removes the second ("通知和快捷设置") card: the detail page now contains
+  exactly one card (the preview + title + Switch) and the root summary is
+  "双面板开关与预览". uiautomator no longer lists the removed title.
+- Regression on 1.3.2: PredictiveBackHandler cancel stays on detail and a
+  completed edge swipe returns to the root; the circular 返回 button returns to
+  the root; the Switch still reports true/false with dual_shade 1/0;
+  logcat -b crash is empty.
+- 1.3.3 adds the independent 息屏 page; the Settings Lottie code, four raw
+  animations and the 双面板 card layout are unchanged. Predictive back was
+  re-tested from the new AOD page (see motion-verification.txt).
+- 1.3.4 adds the "移除面板背景" SystemUI hook and toggle in the 系统界面 page;
+  the Lottie preview and its card are untouched.
+- 1.3.5 extends that same switch to the merged single-shade notification scrim;
+  the Lottie preview/card is still untouched.

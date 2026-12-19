@@ -1,0 +1,48 @@
+Pixel Plugin Tuner 1.3.5 — navigation motion & predictive back verification
+Device: Pixel 9 Pro XL, Android 17 / API 37, 1344x2992
+
+Implementation
+- Manifest: android:enableOnBackInvokedCallback="true".
+- Three pages share pageKey: AppPage.Home / AppPage.SystemUi / AppPage.Aod.
+  SeekableTransitionState + rememberTransition drive transition.AnimatedContent.
+- Enter (Target != Home): detail slides in from the right (full width, 320ms)
+  while home fades and slides left by 25%; exit reverses.
+- Back gesture uses PredictiveBackHandler(enabled = page != Home). Its progress
+  is fed to transitionState.seekTo(progress, Home), so both pages render live
+  while the finger moves. A completed swipe calls animateTo(Home); a cancelled
+  gesture animates back to the current detail page.
+- Back arrows call the same transitionState.animateTo target, so the toolbar
+  buttons share the exit animation.
+
+Verified on device (1.3.5)
+- Root -> tap "系统界面" -> System UI detail (texts: 系统界面 / 双面板);
+  circular back button -> root.
+- Root -> tap "息屏" -> AOD detail (texts: 熄屏显示 / 壁纸选项 / 显示锁屏壁纸);
+  circular back button -> root (texts: 系统界面 / 息屏 / 重启系统界面).
+- Predictive gesture on the AOD page (DOWN at x=2, moves to x=560, then CANCEL):
+  app log tag PPTMotion records "predictive back started" plus progress values;
+  uiautomator still shows the AOD page afterwards.
+- Completed left-edge swipe (2,1500 -> 800,1500, 400ms): PPTMotion records
+  "predictive back committed"; uiautomator shows root with three cards.
+- Final sequence file predictive-back-sequence.txt contains 113 progress
+  entries, 2 "started", 1 "cancelled", 1 "committed".
+- A mid-gesture screenshot (screenshots/predictive-back-mid.png) shows the root
+  page peeking behind the moving AOD page with the system back indicator.
+- While on the AOD page: dark -> light -> dark switches preserve the page,
+  both AOD switches remain checked=true and the app stays foreground.
+- Previously verified on 1.3.2 (before the AOD page existed): predictive back
+  cancel/commit on the single-card System UI detail, the Lottie preview did not
+  intercept back, and dual_shade toggling stayed 1 -> 0 -> 1.
+- Crash check for the motion runs: no app or SystemUI crash. A later 1.3.5
+  merged-scrim probe caused one transient SystemUI crash (raw Long instead of
+  boxed Compose Color; fixed, see panel-background-verification.txt). An
+  earlier extended session had only unrelated com.android.vending isolated
+  APK scanner crashes from a missing PUI overlay file; the final clean
+  install's crash buffer is empty. See crash-buffer.txt.
+- 1.3.5 only adds the shade-panel background hook and its 系统界面 toggle; the
+  navigation code and the predictive-back sequence above are unchanged from
+  the 1.3.3 pass.
+
+References
+- https://developer.android.com/guide/navigation/custom-back/support-animations
+- https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture

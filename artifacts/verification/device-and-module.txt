@@ -1,0 +1,30 @@
+﻿Captured: 2026-12-19T16:36:34.5325960+08:00
+APK: artifacts/Pixel-Plugin-Tuner-v1.3.5.apk
+SHA256: 75a8fcc271cc67661be5b96000d2510a90788766fec5182fbf8102cbb842f274
+Size: 28549674 bytes
+
+---Device---
+MODEL=Pixel 9 Pro XL
+DEVICE=komodo
+BRAND=google
+RELEASE=17
+SDK=37
+CODENAME=DEV
+BUILD=DP21.261204.009
+FINGERPRINT=google/komodo_beta/komodo:DEV/DP21.261204.009/17239458:user/release-keys
+SECURITY=2026-12-05
+KERNELSU=3.3.2-8-gaa2bf79f:KernelSU
+DUAL_SHADE_SETTING=0
+SYSTEMUI_PID=13150
+LSPOSED_VERSION=v2.2.2 (7982)
+
+---Installed package---
+    codePath=/data/app/~~gEgIW1oPTBWeC_SP4Ucl9Q==/com.panl.hook.pixel.plugin.tuner-KUyY5Q3QN0ITc6AMq2tUxg==
+    versionCode=11 minSdk=36 targetSdk=37
+    versionName=1.3.5
+      android.permission.WRITE_SECURE_SETTINGS: granted=true
+
+---LSPosed module state (pulled DB)---
+module: com.panl.hook.pixel.plugin.tuner
+modules_state (user_id, enabled, scope_request_blocked): [(0, 1, 0)]
+scope: com.android.settings, com.android.systemui

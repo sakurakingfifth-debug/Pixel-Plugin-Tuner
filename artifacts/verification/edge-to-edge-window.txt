@@ -1,0 +1,12 @@
+﻿  Window #12 Window{c545c61 u0 com.panl.hook.pixel.plugin.tuner/com.panl.hook.pixel.plugin.tuner.MainActivity}:
+    mDisplayId=0 taskId=607 mSession=Session{84559ac 13014:u0a10526} mClient=android.os.BinderProxy@aa623c8
+    mOwnerUid=10526 showForAllUsers=false package=com.panl.hook.pixel.plugin.tuner appop=NONE
+    mAttrs={(0,0)(fillxfill) sim={adjust=pan forwardNavigation} layoutInDisplayCutoutMode=always ty=BASE_APPLICATION wanim=0x103030d
+      fl=LAYOUT_IN_SCREEN LAYOUT_INSET_DECOR SPLIT_TOUCH HARDWARE_ACCELERATED DRAWS_SYSTEM_BAR_BACKGROUNDS
+      pfl=NO_MOVE_ANIMATION EDGE_TO_EDGE_ENFORCED FIT_INSETS_CONTROLLED
+      rh=FORCE_DRAW_BAR_BACKGROUNDS
+      vsysui=LIGHT_STATUS_BAR LIGHT_NAVIGATION_BAR
+      apr=LIGHT_STATUS_BARS LIGHT_NAVIGATION_BARS
+      bhv=DEFAULT
+      fitSides=
+      frameRateBoostOnTouch=true

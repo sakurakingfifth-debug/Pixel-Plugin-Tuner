@@ -1,0 +1,28 @@
+# Gradle / Android build output
+.gradle/
+.kotlin/
+app/build/
+build/
+local.properties
+*.iml
+.idea/
+
+# Local toolchains and workspace caches
+.android/
+.home/
+android-user-home/
+gradle-home/
+tmp/
+research/
+/screenshots/
+*.log
+stop.log
+
+# Local release helpers (only the source converter is tracked)
+/tools/*
+!/tools/convert_aod_drawables.py
+
+# Historical artifacts (current release is kept in artifacts/)
+/artifacts/Pixel-Plugin-Tuner-v1.3.5*
+/artifacts/Pixel-Plugin-Tuner-v1.3.6*
+/artifacts/Pixel-Plugin-Tuner-v1.3.7*
