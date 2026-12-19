@@ -3,6 +3,7 @@
 
     <!-- Granted on-device with: adb shell pm grant com.panl.hook.pixel.plugin.tuner android.permission.WRITE_SECURE_SETTINGS -->
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:allowBackup="false"

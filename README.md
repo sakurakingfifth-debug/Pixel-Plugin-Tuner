@@ -11,7 +11,7 @@ Pixel 系统设置、按 Material 3 Expressive 原则精简的插件主页。
 | --- | --- |
 | 应用名称 | **Pixel Plugin Tuner** |
 | Application ID / namespace | **`com.panl.hook.pixel.plugin.tuner`** |
-| 版本 | 1.3.8（versionCode 14） |
+| 版本 | 1.4.0（versionCode 15） |
 | minSdk | **36**（Android 16） |
 | targetSdk / compileSdk | **37** / **37** |
 | Xposed 入口 | `com.panl.hook.pixel.plugin.tuner.hook.DualShadeHook` |
@@ -38,9 +38,9 @@ Pixel 系统设置、按 Material 3 Expressive 原则精简的插件主页。
 
 ## 交付物
 
-- `artifacts/Pixel-Plugin-Tuner-v1.3.8.apk` — 可安装的 debug 签名 APK
+- `artifacts/Pixel-Plugin-Tuner-v1.4.0.apk` — 可安装的 debug 签名 APK
 - `artifacts/SHA256SUMS.txt` — APK / 源码包的 SHA-256
-- `artifacts/Pixel-Plugin-Tuner-v1.3.8-source.zip` — 干净源码包（不含缓存与构建产物）
+- `artifacts/Pixel-Plugin-Tuner-v1.4.0-source.zip` — 干净源码包（不含缓存与构建产物）
 - `artifacts/screenshots/` — 实机截图（深浅主题主页、系统界面内页、息屏显示页面、桌面图标深浅模式、原厂设置页、两个独立面板、关闭回退）
 - `artifacts/verification/` — 设备、LSPosed 状态、Hook 日志、edge-to-edge 窗口信息、崩溃缓冲区记录
 - 工程源码：本目录（`app/src/main/java/com/panl/hook/pixel/plugin/tuner`、`app/src/main/res`、`app/src/main/assets`）
@@ -377,6 +377,37 @@ Android 17 的「设置」应用（`research/system-settings-current.png`）。
 边界：采样只取遮罩两侧边缘条而不是逐像素分析整幅背景；若居中的图片与左右边缘亮度
 差异很大，仍可能与视觉预期不一致。此时没有其他人工开关，仍是纯自动判定。
 
+## 悬浮栏、搜索与关于页（1.4.0）
+
+主页面新增底部悬浮 Dock（参考 Material 3 Expressive 的胶囊导航）：
+
+- 左侧大胶囊内是「功能」与「关于」两个目的地 Tab，当前目的地用 dynamic
+  `primaryContainer` 胶囊高亮；右侧是独立的圆形搜索按钮。Dock 通过
+  `navigationBarsPadding()` 避让手势导航条，列表底部额外留出 92dp 空间，Snackbar
+  也上移 76dp，不会被 Dock 遮住。
+- `功能`：保留原有三张设置卡（系统界面、息屏、重启系统界面）以及内部页面的滑入/
+  返回转场；子页面不显示 Dock，返回后恢复。
+- `关于`：顶部是使用启动器自适应图标资源（`ic_launcher_background` /
+  `ic_launcher_foreground`，深色模式自动使用夜间颜色）的 104dp 桌面 Logo；下方显示
+  app 名称、版本与简介。
+- GitHub 地址卡显示 `https://github.com/sakurakingfifth-debug/Pixel-Plugin-Tuner`，
+  点击用浏览器打开。需要 `INTERNET` 权限（1.4.0 新增，仅用于 HTTPS 打开链接与
+  更新检测）。
+- 更新检测卡自动请求 `https://api.github.com/repos/sakurakingfifth-debug/Pixel-Plugin-Tuner/releases/latest`，
+  比较 `tag_name` 与当前包版本（语义化数字比较）；有更新时显示最新版本与下载
+  APK/查看发布页按钮，无更新显示「已是最新版本」，404 显示「尚未发布 Release」，
+  网络/HTTP 错误显示具体原因。可点右侧刷新按钮重试。
+- 搜索：点击 Dock 右侧搜索按钮进入独立搜索页，自动聚焦 `OutlinedTextField`；
+  支持标题、描述与关键词过滤，默认列出全部功能。搜索覆盖双面板、移除面板背景、
+  系统界面、息屏/锁屏壁纸、重启系统界面、关于、GitHub 与更新检测；点击结果进入
+  对应页面，返回回到进入搜索前的 Tab（预测性返回也已处理）。
+- 关于页与功能页都在主层，切换用淡入淡出；内部页/搜索页保持原滑入和预测性返回。
+
+实机验证（Pixel 9 Pro XL）：Dock 在功能页/关于页显示，搜索按钮打开搜索页并自动
+弹出键盘；输入 `update` 后只显示「更新检测」结果；关于页显示桌面 Logo、GitHub
+地址和更新检测卡；1.4.0 Release 发布后更新检测显示「已是最新版本（v1.4.0）」。
+截图：`artifacts/screenshots/v140-home.png`、`v140-about.png`、`v140-search.png`。
+
 ## 转场与预测性返回
 
 点击「系统界面」或「息屏」不再是瞬切：内页从右侧滑入，根页同时左移 25% 并淡出，
@@ -420,14 +451,14 @@ cmd /c "powershell.exe -NoProfile -ExecutionPolicy Bypass -File D:\DualQuickPane
 
 > 开发时遇到 Kotlin 增量编译缓存保留旧源文件的报错；用 `--stop` 后清除工程内
 > `.gradle`、`.kotlin`、`app/build` 再做一次无 daemon、无构建缓存的全量构建可稳定
-> 通过。最终 1.3.8 已用这种方式全量构建并重新安装验证。
+> 通过。最终 1.4.0 已用这种方式全量构建并重新安装验证。
 
 ## 安装与使用
 
 已验证的设备上模块和权限已就绪；如需在另一台 Android 16+ 测试机复现：
 
 ```powershell
-adb install -r D:\DualQuickPanel\artifacts\Pixel-Plugin-Tuner-v1.3.8.apk
+adb install -r D:\DualQuickPanel\artifacts\Pixel-Plugin-Tuner-v1.4.0.apk
 
 # 允许普通 App 直接写 Settings.Secure（可选；不授权时 App 会回退到 su）
 adb shell pm grant com.panl.hook.pixel.plugin.tuner android.permission.WRITE_SECURE_SETTINGS

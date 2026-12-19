@@ -64,6 +64,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.panl.hook.pixel.plugin.tuner.R
 import com.panl.hook.pixel.plugin.tuner.data.SystemController
@@ -92,9 +93,22 @@ private data class DashboardRead(
 
 private enum class AppPage {
     Home,
+    About,
+    Search,
     SystemUi,
     Aod,
 }
+
+private fun appPageFromKey(key: String): AppPage = when (key) {
+    "system_ui" -> AppPage.SystemUi
+    "aod" -> AppPage.Aod
+    "about" -> AppPage.About
+    "search" -> AppPage.Search
+    else -> AppPage.Home
+}
+
+private fun isRootPage(page: AppPage): Boolean =
+    page == AppPage.Home || page == AppPage.About
 
 @Composable
 fun DualDashboard(refreshKey: Int = 0) {
@@ -103,13 +117,17 @@ fun DualDashboard(refreshKey: Int = 0) {
     val snackbarHostState = remember { SnackbarHostState() }
     var ui by remember { mutableStateOf(DashboardUiState()) }
     var pageKey by rememberSaveable { mutableStateOf("home") }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var searchOriginKey by rememberSaveable { mutableStateOf("home") }
     var predictiveBack by remember { mutableStateOf(false) }
     var backProgress by remember { mutableStateOf(0f) }
-    val currentPage = when (pageKey) {
-        "system_ui" -> AppPage.SystemUi
-        "aod" -> AppPage.Aod
-        else -> AppPage.Home
+    val currentPage = appPageFromKey(pageKey)
+    val backTargetKey = when (currentPage) {
+        AppPage.About -> "home"
+        AppPage.Search -> searchOriginKey
+        else -> "home"
     }
+    val backTargetPage = appPageFromKey(backTargetKey)
     val transitionState = remember { SeekableTransitionState(currentPage) }
     val transition = rememberTransition(transitionState, label = "page_transition")
 
@@ -259,7 +277,8 @@ fun DualDashboard(refreshKey: Int = 0) {
                 Log.d("PPTMotion", "predictive back progress=${"%.2f".format(event.progress)}")
             }
             predictiveBack = false
-            pageKey = "home"
+            if (currentPage == AppPage.Search) searchQuery = ""
+            pageKey = backTargetKey
             Log.d("PPTMotion", "predictive back committed")
         } catch (e: CancellationException) {
             predictiveBack = false
@@ -270,71 +289,192 @@ fun DualDashboard(refreshKey: Int = 0) {
 
     LaunchedEffect(predictiveBack, backProgress) {
         if (predictiveBack && currentPage != AppPage.Home) {
-            transitionState.seekTo(backProgress, AppPage.Home)
+            transitionState.seekTo(backProgress, backTargetPage)
         }
     }
 
     val hookAvailable = !ui.loading && ui.hookOnline
 
-    transition.AnimatedContent(
-        modifier = Modifier.fillMaxSize(),
-        transitionSpec = {
-            val entering = targetState != AppPage.Home
-            if (entering) {
-                (
-                    slideInHorizontally(
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                    ) { fullWidth -> fullWidth } + fadeIn(tween(220))
-                ) togetherWith (
-                    slideOutHorizontally(
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                    ) { fullWidth -> -fullWidth / 4 } + fadeOut(tween(180))
+    val searchResults = listOf(
+        SearchResult(
+            id = "search_dual_shade",
+            title = "双面板",
+            description = "通知与快捷设置各自独立展开。",
+            keywords = "dual shade 双面板 通知 快捷设置",
+            iconRes = R.drawable.ic_split_panel,
+            tone = FeatureTone.Primary,
+        ) { searchQuery = ""; pageKey = "system_ui" },
+        SearchResult(
+            id = "search_transparent_panel",
+            title = "移除面板背景",
+            description = "去掉面板底色，自动切换文字与不可用磁贴对比色。",
+            keywords = "透明 面板背景 对比色 反色 panel background",
+            iconRes = R.drawable.ic_panel_bg_off,
+            tone = FeatureTone.Secondary,
+        ) { searchQuery = ""; pageKey = "system_ui" },
+        SearchResult(
+            id = "search_system_ui",
+            title = "系统界面",
+            description = "双面板开关与预览。",
+            keywords = "system ui 系统界面 快捷设置",
+            iconRes = R.drawable.ic_split_panel,
+            tone = FeatureTone.Primary,
+        ) { searchQuery = ""; pageKey = "system_ui" },
+        SearchResult(
+            id = "search_aod",
+            title = "息屏",
+            description = "熄屏显示与锁屏壁纸。",
+            keywords = "aod always on display 息屏 熄屏",
+            iconRes = R.drawable.ic_aod_clock,
+            tone = FeatureTone.Secondary,
+        ) { searchQuery = ""; pageKey = "aod" },
+        SearchResult(
+            id = "search_aod_enabled",
+            title = "熄屏显示",
+            description = "启用后会增加耗电量。",
+            keywords = "aod doze 熄屏显示 开启",
+            iconRes = R.drawable.ic_aod_clock,
+            tone = FeatureTone.Secondary,
+        ) { searchQuery = ""; pageKey = "aod" },
+        SearchResult(
+            id = "search_aod_wallpaper",
+            title = "锁屏壁纸",
+            description = "在熄屏显示中显示锁屏壁纸。",
+            keywords = "壁纸 锁屏 wallpaper aod",
+            iconRes = R.drawable.ic_aod_clock,
+            tone = FeatureTone.Secondary,
+        ) { searchQuery = ""; pageKey = "aod" },
+        SearchResult(
+            id = "search_restart_systemui",
+            title = "重启系统界面",
+            description = "让模块更改生效。",
+            keywords = "重启 systemui restart 刷新",
+            iconRes = R.drawable.ic_refresh,
+            tone = FeatureTone.Tertiary,
+        ) { searchQuery = ""; pageKey = "home"; restartSystemUi() },
+        SearchResult(
+            id = "search_about",
+            title = "关于",
+            description = "桌面 Logo、GitHub 地址与版本信息。",
+            keywords = "about 关于 版本 应用 图标 logo",
+            iconRes = R.drawable.ic_info,
+            tone = FeatureTone.Primary,
+        ) { searchQuery = ""; pageKey = "about" },
+        SearchResult(
+            id = "search_github",
+            title = "GitHub 地址",
+            description = "查看源码、发布版本与项目更新。",
+            keywords = "github 地址 源代码 源码 release",
+            iconRes = R.drawable.ic_code,
+            tone = FeatureTone.Primary,
+        ) { searchQuery = ""; pageKey = "about" },
+        SearchResult(
+            id = "search_update",
+            title = "更新检测",
+            description = "检查 GitHub 上是否有新版本。",
+            keywords = "更新 update 版本 检测 release",
+            iconRes = R.drawable.ic_refresh,
+            tone = FeatureTone.Secondary,
+        ) { searchQuery = ""; pageKey = "about" },
+    )
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        transition.AnimatedContent(
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = {
+                when {
+                    isRootPage(initialState) && isRootPage(targetState) -> {
+                        fadeIn(tween(220)) togetherWith fadeOut(tween(180))
+                    }
+                    isRootPage(targetState) -> {
+                        (
+                            slideInHorizontally(
+                                animationSpec = tween(320, easing = FastOutSlowInEasing),
+                            ) { fullWidth -> -fullWidth / 4 } + fadeIn(tween(220))
+                        ) togetherWith (
+                            slideOutHorizontally(
+                                animationSpec = tween(320, easing = FastOutSlowInEasing),
+                            ) { fullWidth -> fullWidth } + fadeOut(tween(180))
+                        )
+                    }
+                    else -> {
+                        (
+                            slideInHorizontally(
+                                animationSpec = tween(320, easing = FastOutSlowInEasing),
+                            ) { fullWidth -> fullWidth } + fadeIn(tween(220))
+                        ) togetherWith (
+                            slideOutHorizontally(
+                                animationSpec = tween(320, easing = FastOutSlowInEasing),
+                            ) { fullWidth -> -fullWidth / 4 } + fadeOut(tween(180))
+                        )
+                    }
+                }
+            },
+        ) { page ->
+            when (page) {
+                AppPage.Home -> FeaturePage(
+                    title = "Pixel Plugin Tuner",
+                    entries = homeEntries(
+                        busy = ui.busy,
+                        onOpenSystemUi = { pageKey = "system_ui" },
+                        onOpenAod = { pageKey = "aod" },
+                        onRestartSystemUi = ::restartSystemUi,
+                    ),
+                    snackbarHostState = snackbarHostState,
+                    showOfflineNotice = !hookAvailable,
+                    extraBottomPadding = 92.dp,
+                    snackbarBottomPadding = 76.dp,
                 )
-            } else {
-                (
-                    slideInHorizontally(
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                    ) { fullWidth -> -fullWidth / 4 } + fadeIn(tween(220))
-                ) togetherWith (
-                    slideOutHorizontally(
-                        animationSpec = tween(320, easing = FastOutSlowInEasing),
-                    ) { fullWidth -> fullWidth } + fadeOut(tween(180))
+                AppPage.About -> AboutPage(snackbarHostState = snackbarHostState)
+                AppPage.Search -> SearchPage(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    results = searchResults,
+                    onBack = {
+                        searchQuery = ""
+                        pageKey = searchOriginKey
+                    },
+                    snackbarHostState = snackbarHostState,
+                )
+                AppPage.SystemUi -> FeaturePage(
+                    title = "系统界面",
+                    entries = systemUiEntries(
+                        ui = ui,
+                        onToggleDual = ::toggleDual,
+                        onToggleTransparentShadePanel = ::toggleTransparentShadePanel,
+                    ),
+                    snackbarHostState = snackbarHostState,
+                    showOfflineNotice = !hookAvailable,
+                    onBack = { pageKey = "home" },
+                )
+                AppPage.Aod -> AodPage(
+                    enabled = ui.aodEnabled,
+                    wallpaperEnabled = ui.aodWallpaperEnabled,
+                    loading = ui.loading,
+                    busy = ui.busy,
+                    snackbarHostState = snackbarHostState,
+                    onBack = { pageKey = "home" },
+                    onToggleAod = ::toggleAod,
+                    onToggleWallpaper = ::toggleAodWallpaper,
                 )
             }
-        },
-    ) { page ->
-        when (page) {
-            AppPage.Home -> FeaturePage(
-                title = "Pixel Plugin Tuner",
-                entries = homeEntries(
-                    busy = ui.busy,
-                    onOpenSystemUi = { pageKey = "system_ui" },
-                    onOpenAod = { pageKey = "aod" },
-                    onRestartSystemUi = ::restartSystemUi,
-                ),
-                snackbarHostState = snackbarHostState,
-                showOfflineNotice = !hookAvailable,
-            )
-            AppPage.SystemUi -> FeaturePage(
-                title = "系统界面",
-                entries = systemUiEntries(
-                    ui = ui,
-                    onToggleDual = ::toggleDual,
-                    onToggleTransparentShadePanel = ::toggleTransparentShadePanel,
-                ),
-                snackbarHostState = snackbarHostState,
-                showOfflineNotice = !hookAvailable,
-                onBack = { pageKey = "home" },
-            )
-            AppPage.Aod -> AodPage(
-                enabled = ui.aodEnabled,
-                wallpaperEnabled = ui.aodWallpaperEnabled,
-                loading = ui.loading,
-                busy = ui.busy,
-                snackbarHostState = snackbarHostState,
-                onBack = { pageKey = "home" },
-                onToggleAod = ::toggleAod,
-                onToggleWallpaper = ::toggleAodWallpaper,
+        }
+
+        if (isRootPage(currentPage)) {
+            FloatingDock(
+                selected = if (currentPage == AppPage.About) RootTab.About else RootTab.Features,
+                onSelect = { tab ->
+                    when (tab) {
+                        RootTab.Features -> if (currentPage != AppPage.Home) pageKey = "home"
+                        RootTab.About -> if (currentPage != AppPage.About) pageKey = "about"
+                    }
+                },
+                onSearch = {
+                    searchOriginKey = if (currentPage == AppPage.About) "about" else "home"
+                    searchQuery = ""
+                    pageKey = "search"
+                },
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }
@@ -457,11 +597,18 @@ private fun FeaturePage(
     snackbarHostState: SnackbarHostState,
     showOfflineNotice: Boolean,
     onBack: (() -> Unit)? = null,
+    extraBottomPadding: Dp = 0.dp,
+    snackbarBottomPadding: Dp = 0.dp,
 ) {
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = snackbarBottomPadding),
+            )
+        },
         topBar = {
             PageHeader(
                 title = title,
@@ -485,7 +632,7 @@ private fun FeaturePage(
                     start = 16.dp,
                     end = 16.dp,
                     top = 6.dp,
-                    bottom = 32.dp + innerPadding.calculateBottomPadding(),
+                    bottom = 32.dp + innerPadding.calculateBottomPadding() + extraBottomPadding,
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
