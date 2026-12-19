@@ -5,14 +5,19 @@ package com.panl.hook.pixel.plugin.tuner.ui
 import android.util.Log
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,6 +62,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -67,6 +73,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.panl.hook.pixel.plugin.tuner.R
+import com.panl.hook.pixel.plugin.tuner.data.RestartProgress
 import com.panl.hook.pixel.plugin.tuner.data.SystemController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +107,8 @@ private enum class AppPage {
     SystemUi,
     Aod,
     StatusBarIcons,
+    Fingerprint,
+    Bubbles,
 }
 
 private fun appPageFromKey(key: String): AppPage = when (key) {
@@ -110,6 +119,8 @@ private fun appPageFromKey(key: String): AppPage = when (key) {
     "update" -> AppPage.Update
     "language" -> AppPage.Language
     "status_bar_icons" -> AppPage.StatusBarIcons
+    "fingerprint" -> AppPage.Fingerprint
+    "bubbles" -> AppPage.Bubbles
     else -> AppPage.Home
 }
 
@@ -128,12 +139,15 @@ fun DualDashboard(refreshKey: Int = 0) {
     var searchOriginKey by rememberSaveable { mutableStateOf("home") }
     var predictiveBack by remember { mutableStateOf(false) }
     var backProgress by remember { mutableStateOf(0f) }
+    var backCancelPending by remember { mutableStateOf(false) }
+    var restartProgress by remember { mutableStateOf<RestartProgress?>(null) }
     val currentPage = appPageFromKey(pageKey)
     val backTargetKey = when (currentPage) {
         AppPage.About -> "home"
         AppPage.Update -> "about"
         AppPage.Language -> "about"
         AppPage.Search -> searchOriginKey
+        AppPage.Bubbles -> "home"
         else -> "home"
     }
     val backTargetPage = appPageFromKey(backTargetKey)
@@ -253,13 +267,22 @@ fun DualDashboard(refreshKey: Int = 0) {
         if (ui.busy) return
         scope.launch {
             ui = ui.copy(busy = true)
-            val result = SystemController.restartScopedApps(context)
-            ui = ui.copy(busy = false)
+            restartProgress = RestartProgress(current = 0, total = 0, packageName = null)
+            val result = SystemController.restartScopedApps(context) { progress ->
+                withContext(Dispatchers.Main.immediate) {
+                    restartProgress = progress
+                }
+            }
             if (result.isSuccess) {
+                delay(600)
+                restartProgress = null
+                ui = ui.copy(busy = false)
                 showMessage(msg("已请求重启作用域应用。"))
                 delay(3_000)
                 refresh()
             } else {
+                restartProgress = null
+                ui = ui.copy(busy = false)
                 val reason = result.exceptionOrNull()?.message ?: "未知错误"
                 showMessage(msg("重启失败：%s", localizeDataMessage(language, reason)))
             }
@@ -270,10 +293,35 @@ fun DualDashboard(refreshKey: Int = 0) {
         if (refreshKey > 0) refresh()
     }
 
-    LaunchedEffect(currentPage, predictiveBack) {
-        if (!predictiveBack &&
-            (transitionState.currentState != currentPage ||
-                transitionState.targetState != currentPage)
+    LaunchedEffect(currentPage, predictiveBack, backCancelPending) {
+        if (predictiveBack) return@LaunchedEffect
+        if (backCancelPending) {
+            // A canceled back gesture must animate the existing transition back
+            // to progress 0 while its target is still backTargetPage. Calling
+            // animateTo(currentPage) here changes the target first, which makes
+            // the transition restart and visibly bounce at the end of the cancel.
+            val startProgress = backProgress.coerceIn(0f, 1f)
+            if (startProgress > 0f) {
+                val durationMs = (220 * startProgress).toInt().coerceIn(1, 220)
+                val startNanos = withFrameNanos { it }
+                while (true) {
+                    val nowNanos = withFrameNanos { it }
+                    val elapsedMs = (nowNanos - startNanos) / 1_000_000f
+                    val fraction = (elapsedMs / durationMs).coerceIn(0f, 1f)
+                    val eased = FastOutSlowInEasing.transform(fraction)
+                    transitionState.seekTo(
+                        startProgress * (1f - eased),
+                        backTargetPage,
+                    )
+                    if (fraction >= 1f) break
+                }
+            }
+            transitionState.snapTo(currentPage)
+            backCancelPending = false
+            return@LaunchedEffect
+        }
+        if (transitionState.currentState != currentPage ||
+            transitionState.targetState != currentPage
         ) {
             transitionState.animateTo(currentPage)
         }
@@ -281,6 +329,7 @@ fun DualDashboard(refreshKey: Int = 0) {
 
     PredictiveBackHandler(enabled = currentPage != AppPage.Home) { backEvents ->
         predictiveBack = true
+        backCancelPending = false
         backProgress = 0f
         Log.d("PPTMotion", "predictive back started")
         try {
@@ -289,11 +338,13 @@ fun DualDashboard(refreshKey: Int = 0) {
                 Log.d("PPTMotion", "predictive back progress=${"%.2f".format(event.progress)}")
             }
             predictiveBack = false
+            backCancelPending = false
             if (currentPage == AppPage.Search) searchQuery = ""
             pageKey = backTargetKey
             Log.d("PPTMotion", "predictive back committed")
         } catch (e: CancellationException) {
             predictiveBack = false
+            backCancelPending = true
             Log.d("PPTMotion", "predictive back cancelled")
             throw e
         }
@@ -381,6 +432,22 @@ fun DualDashboard(refreshKey: Int = 0) {
             tone = FeatureTone.Primary,
         ) { searchQuery = ""; pageKey = "about" },
         SearchResult(
+            id = "search_fingerprint",
+            title = "指纹",
+            description = "指纹识别界面选项",
+            keywords = "指纹 指纹识别 白色背景 指纹图标 fingerprint",
+            iconRes = R.drawable.ic_fingerprint,
+            tone = FeatureTone.Secondary,
+        ) { searchQuery = ""; pageKey = "fingerprint" },
+        SearchResult(
+            id = "search_bubbles",
+            title = "气泡",
+            description = "添加已安装应用，点击图标以气泡方式打开",
+            keywords = "气泡 bubble bubbles 浮动 小窗 应用 bubble bar",
+            iconRes = R.drawable.ic_bubble,
+            tone = FeatureTone.Tertiary,
+        ) { searchQuery = ""; pageKey = "bubbles" },
+        SearchResult(
             id = "search_language",
             title = "语言",
             description = "选择应用显示语言",
@@ -447,6 +514,8 @@ fun DualDashboard(refreshKey: Int = 0) {
                         onOpenSystemUi = { pageKey = "system_ui" },
                         onOpenAod = { pageKey = "aod" },
                         onOpenStatusBarIcons = { pageKey = "status_bar_icons" },
+                        onOpenFingerprint = { pageKey = "fingerprint" },
+                        onOpenBubbles = { pageKey = "bubbles" },
                     ),
                     snackbarHostState = snackbarHostState,
                     showOfflineNotice = !hookAvailable,
@@ -456,6 +525,7 @@ fun DualDashboard(refreshKey: Int = 0) {
                 AppPage.About -> AboutPage(
                     snackbarHostState = snackbarHostState,
                     busy = ui.busy,
+                    restartProgress = restartProgress,
                     onRestartScopedApps = ::restartScopedApps,
                     onOpenSoftwareUpdate = { pageKey = "update" },
                     onOpenLanguage = { pageKey = "language" },
@@ -503,12 +573,40 @@ fun DualDashboard(refreshKey: Int = 0) {
                     snackbarHostState = snackbarHostState,
                     onBack = { pageKey = "home" },
                 )
+                AppPage.Fingerprint -> FingerprintPage(
+                    snackbarHostState = snackbarHostState,
+                    onBack = { pageKey = "home" },
+                )
+                AppPage.Bubbles -> BubblePage(
+                    snackbarHostState = snackbarHostState,
+                    onBack = { pageKey = "home" },
+                )
             }
         }
 
-        if (isRootPage(currentPage)) {
+        AnimatedVisibility(
+            visible = isRootPage(currentPage),
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                initialOffsetY = { height -> height / 2 },
+            ) + fadeIn(animationSpec = tween(durationMillis = 220)) +
+                scaleIn(
+                    animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                    initialScale = 0.86f,
+                ),
+            exit = slideOutVertically(
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                targetOffsetY = { height -> height / 2 },
+            ) + fadeOut(animationSpec = tween(durationMillis = 180)) +
+                scaleOut(
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    targetScale = 0.86f,
+                ),
+        ) {
             FloatingDock(
                 selected = if (currentPage == AppPage.About) RootTab.About else RootTab.Features,
+                enabled = isRootPage(currentPage),
                 onSelect = { tab ->
                     when (tab) {
                         RootTab.Features -> if (currentPage != AppPage.Home) pageKey = "home"
@@ -520,7 +618,6 @@ fun DualDashboard(refreshKey: Int = 0) {
                     searchQuery = ""
                     pageKey = "search"
                 },
-                modifier = Modifier.align(Alignment.BottomCenter),
             )
         }
     }
@@ -531,6 +628,8 @@ private fun homeEntries(
     onOpenSystemUi: () -> Unit,
     onOpenAod: () -> Unit,
     onOpenStatusBarIcons: () -> Unit,
+    onOpenFingerprint: () -> Unit,
+    onOpenBubbles: () -> Unit,
 ): List<FeatureEntry> = listOf(
     FeatureEntry.Action(
         id = "system_ui_category",
@@ -540,6 +639,15 @@ private fun homeEntries(
         tone = FeatureTone.Primary,
         enabled = !busy,
         onClick = onOpenSystemUi,
+    ),
+    FeatureEntry.Action(
+        id = "bubbles_category",
+        title = "气泡",
+        description = "添加已安装应用，点击图标以气泡方式打开",
+        iconRes = R.drawable.ic_bubble,
+        tone = FeatureTone.Secondary,
+        enabled = !busy,
+        onClick = onOpenBubbles,
     ),
     FeatureEntry.Action(
         id = "aod_category",
@@ -558,6 +666,15 @@ private fun homeEntries(
         tone = FeatureTone.Tertiary,
         enabled = !busy,
         onClick = onOpenStatusBarIcons,
+    ),
+    FeatureEntry.Action(
+        id = "fingerprint_category",
+        title = "指纹",
+        description = "指纹识别界面选项",
+        iconRes = R.drawable.ic_fingerprint,
+        tone = FeatureTone.Secondary,
+        enabled = !busy,
+        onClick = onOpenFingerprint,
     ),
 )
 
@@ -787,18 +904,11 @@ private fun ToggleFeatureRow(entry: FeatureEntry.Toggle) {
             )
         }
         Spacer(Modifier.width(10.dp))
-        if (entry.busy) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(22.dp),
-                strokeWidth = 2.dp,
-            )
-        } else {
-            Switch(
-                checked = entry.checked,
-                onCheckedChange = null,
-                enabled = entry.enabled,
-            )
-        }
+        SettingSwitch(
+            checked = entry.checked,
+            enabled = entry.enabled,
+            busy = entry.busy,
+        )
     }
 }
 

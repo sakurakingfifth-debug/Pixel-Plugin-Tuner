@@ -20,6 +20,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Rect
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -28,6 +30,9 @@ import android.os.SystemClock
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
+import android.view.MotionEvent
+import android.view.Gravity
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import de.robv.android.xposed.XC_MethodHook
@@ -36,9 +41,20 @@ import de.robv.android.xposed.XposedBridge
 import de.robv.android.xposed.XposedHelpers
 import de.robv.android.xposed.callbacks.XC_LoadPackage
 import com.panl.hook.pixel.plugin.tuner.data.ACTION_HOOK_PING
+import com.panl.hook.pixel.plugin.tuner.data.AodBrightnessSettings
+import com.panl.hook.pixel.plugin.tuner.data.AodWallpaperBlurSettings
+import com.panl.hook.pixel.plugin.tuner.data.BubbleLauncher
+import com.panl.hook.pixel.plugin.tuner.data.BubbleBackGestureSettings
+import com.panl.hook.pixel.plugin.tuner.data.FingerprintSettings
+import com.panl.hook.pixel.plugin.tuner.data.FingerprintCustomStyle
+import com.panl.hook.pixel.plugin.tuner.data.FingerprintStyleRenderer
+import com.panl.hook.pixel.plugin.tuner.data.FingerprintStyleSettings
 import com.panl.hook.pixel.plugin.tuner.data.SETTING_DUAL_SHADE
 import com.panl.hook.pixel.plugin.tuner.data.SETTING_TRANSPARENT_SHADE_PANEL
 import com.panl.hook.pixel.plugin.tuner.data.StatusBarIconSettings
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
@@ -71,6 +87,76 @@ internal class SystemUiHooks(private val lpparam: XC_LoadPackage.LoadPackagePara
         } catch (t: Throwable) {
             XposedBridge.log(
                 "[DualQuickPanel] legacy VPN status icon hook unavailable: ${t.stackTraceToString()}",
+            )
+        }
+        try {
+            hookMobileRoamingIcon()
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] roaming icon hook unavailable: ${t.stackTraceToString()}",
+            )
+        }
+        try {
+            hookMobileRoamingState()
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] roaming icon state hook unavailable: ${t.stackTraceToString()}",
+            )
+        }
+        try {
+            hookAodBrightnessBoost()
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] AOD brightness hook unavailable: ${t.stackTraceToString()}",
+            )
+        }
+        try {
+            hookAodDimmingScrims()
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] AOD dimming scrim hook unavailable: ${t.stackTraceToString()}",
+            )
+        }
+        try {
+            hookAodDisplayState()
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] AOD display state hook unavailable: ${t.stackTraceToString()}",
+            )
+        }
+        try {
+            hookAodWallpaperBlur()
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] AOD wallpaper blur hook unavailable: ${t.stackTraceToString()}",
+            )
+        }
+        try {
+            hookFingerprintBackgroundProtection()
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] fingerprint background hook unavailable: ${t.stackTraceToString()}",
+            )
+        }
+        try {
+            hookFingerprintCustomIcon()
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] custom fingerprint icon hook unavailable: ${t.stackTraceToString()}",
+            )
+        }
+        try {
+            hookBubbleController()
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] bubble controller hook unavailable: ${t.stackTraceToString()}",
+            )
+        }
+        try {
+            hookBubbleBackGesture()
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] bubble back gesture hook unavailable: ${t.stackTraceToString()}",
             )
         }
         try {
@@ -130,6 +216,7 @@ internal class SystemUiHooks(private val lpparam: XC_LoadPackage.LoadPackagePara
             val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
                 override fun onChange(selfChange: Boolean) {
                     applyVpnBlockedSlotToHosts()
+                    updateRoamingIconHidden(app)
                     XposedBridge.log(
                         "[DualQuickPanel] status bar VPN icon hidden=${isVpnIconHidden(app)}",
                     )
@@ -141,6 +228,7 @@ internal class SystemUiHooks(private val lpparam: XC_LoadPackage.LoadPackagePara
                 observer,
             )
             vpnIconSettingObserver = observer
+            updateRoamingIconHidden(app)
         } catch (t: Throwable) {
             XposedBridge.log(
                 "[DualQuickPanel] VPN icon setting observer failed: ${t.stackTraceToString()}",
@@ -159,8 +247,1792 @@ internal class SystemUiHooks(private val lpparam: XC_LoadPackage.LoadPackagePara
         }
     }
 
+    private fun isRoamingIconHidden(context: Context): Boolean {
+        return try {
+            Settings.Secure.getString(
+                context.contentResolver,
+                StatusBarIconSettings.KEY_ICON_HIDE_LIST,
+            ).orEmpty().split(',').any { it.trim() == "roaming" }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun updateRoamingIconHidden(context: Context) {
+        val hidden = isRoamingIconHidden(context)
+        roamingIconHidden.value = hidden
+        applyRoamingHiddenToStates()
+        XposedBridge.log("[DualQuickPanel] status bar roaming icon hidden=$hidden")
+    }
+
     /**
-     * The legacy StatusBarSignalPolicy still owns the VPN slot and always
+     * The roaming "R" is not a blacklisted slot; it is drawn from the mobile
+     * icon interactor's roaming flow. Wrap that flow so the existing icon
+     * pipeline keeps receiving real telephony updates while the visible value
+     * is masked whenever icon_blacklist contains the roaming token.
+     */
+    private fun hookMobileRoamingIcon() {
+        var installed = 0
+        val interactorClasses = listOf(
+            "com.android.systemui.statusbar.pipeline.mobile.domain.interactor.MobileIconInteractorImpl",
+            "com.android.systemui.statusbar.pipeline.mobile.domain.interactor.MobileIconsInteractorKairosAdapter\$getMobileConnectionInteractorForSubId\$1",
+        )
+        for (className in interactorClasses) {
+            try {
+                val interactorClass = XposedHelpers.findClass(className, classLoader)
+                XposedHelpers.findAndHookMethod(
+                    interactorClass,
+                    "isRoaming",
+                    object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            val original = param.result as? Flow<*> ?: return
+                            @Suppress("UNCHECKED_CAST")
+                            val booleanFlow = original as? Flow<Boolean> ?: return
+                            param.result = booleanFlow.combine(roamingIconHidden) { roaming, hidden ->
+                                roaming && !hidden
+                            }
+                        }
+                    },
+                )
+                installed++
+            } catch (t: Throwable) {
+                XposedBridge.log(
+                    "[DualQuickPanel] roaming icon flow hook unavailable for $className: ${t.message}",
+                )
+            }
+        }
+        XposedBridge.log("[DualQuickPanel] roaming icon flow hooks installed=$installed")
+    }
+
+    private fun hookMobileRoamingState() {
+        val modifierClass = XposedHelpers.findClass(
+            "androidx.compose.ui.Modifier",
+            classLoader,
+        )
+        val composerClass = XposedHelpers.findClass(
+            "androidx.compose.runtime.Composer",
+            classLoader,
+        )
+        val stackedClass = XposedHelpers.findClass(
+            "com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.StackedMobileIconViewModelImpl",
+            classLoader,
+        )
+        val mobileStateClass = XposedHelpers.findClass(
+            "com.android.systemui.statusbar.pipeline.mobile.ui.viewmodel.MobileIconStateImpl",
+            classLoader,
+        )
+        val cellularIconClass = XposedHelpers.findClass(
+            "com.android.systemui.statusbar.pipeline.mobile.domain.model.SignalIconModel\$CellularTypeIconModel",
+            classLoader,
+        )
+        var stateHooks = 0
+        try {
+            XposedHelpers.findAndHookMethod(
+                "com.android.systemui.statusbar.pipeline.shared.ui.composable.StackedMobileIconKt",
+                classLoader,
+                "StackedMobileIcon",
+                stackedClass,
+                modifierClass,
+                composerClass,
+                Int::class.javaPrimitiveType,
+                object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        val viewModel = param.args.firstOrNull() ?: return
+                        try {
+                            val delegate = XposedHelpers.getObjectField(viewModel, "roaming\$delegate")
+                            val state = XposedHelpers.getObjectField(delegate, "\$internalState")
+                            trackRoamingState(state)
+                        } catch (_: Throwable) {
+                        }
+                    }
+                },
+            )
+            stateHooks++
+        } catch (t: Throwable) {
+            XposedBridge.log("[DualQuickPanel] stacked roaming state hook failed: $t")
+        }
+        try {
+            XposedHelpers.findAndHookMethod(
+                "com.android.systemui.statusbar.pipeline.mobile.ui.compose.MobileIconKt",
+                classLoader,
+                "MobileIcon",
+                mobileStateClass,
+                cellularIconClass,
+                composerClass,
+                Int::class.javaPrimitiveType,
+                object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        val state = param.args.firstOrNull() ?: return
+                        try {
+                            val delegate = XposedHelpers.getObjectField(state, "roaming\$delegate")
+                            val roamingState = XposedHelpers.getObjectField(delegate, "\$internalState")
+                            trackRoamingState(roamingState)
+                        } catch (_: Throwable) {
+                        }
+                    }
+                },
+            )
+            stateHooks++
+        } catch (t: Throwable) {
+            XposedBridge.log("[DualQuickPanel] mobile roaming state hook failed: $t")
+        }
+        XposedBridge.log("[DualQuickPanel] roaming state hooks installed=$stateHooks")
+    }
+
+    private fun ensureRoamingSetterHook(state: Any) {
+        val stateClass = state.javaClass
+        if (roamingSetterHookClass == stateClass) return
+        synchronized(roamingSetterHookLock) {
+            if (roamingSetterHookClass == stateClass) return
+            val setter = stateClass.methods.firstOrNull {
+                it.name == "setValue" && it.parameterTypes.size == 1
+            } ?: return
+            XposedBridge.hookMethod(
+                setter,
+                object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        val newValue = param.args.firstOrNull() as? Boolean ?: return
+                        val tracked = synchronized(roamingStates) {
+                            roamingStates.containsKey(param.thisObject)
+                        }
+                        if (!tracked || roamingManualWrite.get() == true) return
+                        synchronized(roamingStates) {
+                            roamingStates[param.thisObject] = newValue
+                        }
+                        if (roamingIconHidden.value) {
+                            param.args[0] = false
+                        }
+                    }
+                },
+            )
+            roamingSetterHookClass = stateClass
+            XposedBridge.log(
+                "[DualQuickPanel] roaming state setter hooked: ${stateClass.name}",
+            )
+        }
+    }
+
+    private fun trackRoamingState(state: Any) {
+        ensureRoamingSetterHook(state)
+        val current = try {
+            XposedHelpers.callMethod(state, "getValue") as? Boolean
+        } catch (_: Throwable) {
+            null
+        } ?: return
+        val actual = synchronized(roamingStates) {
+            val known = roamingStates[state]
+            if (known == null) {
+                roamingStates[state] = current
+                current
+            } else {
+                known
+            }
+        }
+        val desired = if (roamingIconHidden.value) false else actual
+        if (current != desired) {
+            setRoamingStateValue(state, desired)
+        }
+    }
+
+    private fun applyRoamingHiddenToStates() {
+        val hidden = roamingIconHidden.value
+        val states = synchronized(roamingStates) { roamingStates.entries.toList() }
+        for ((state, actual) in states) {
+            val desired = if (hidden) false else actual
+            val current = try {
+                XposedHelpers.callMethod(state, "getValue") as? Boolean
+            } catch (_: Throwable) {
+                null
+            }
+            if (current != null && current != desired) {
+                setRoamingStateValue(state, desired)
+            }
+        }
+    }
+
+    private fun setRoamingStateValue(state: Any, value: Boolean) {
+        try {
+            roamingManualWrite.set(true)
+            XposedHelpers.callMethod(state, "setValue", value)
+        } catch (_: Throwable) {
+        } finally {
+            roamingManualWrite.set(false)
+        }
+    }
+
+    private fun setupAodBrightnessObserver(app: Application) {
+        if (aodBrightnessSettingObserver != null) return
+        try {
+            val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    updateAodBrightnessBoost(app)
+                    updateAodWallpaperBlur(app)
+                }
+            }
+            app.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(AodBrightnessSettings.KEY_ENABLED),
+                false,
+                observer,
+            )
+            app.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(AodBrightnessSettings.KEY_LEVEL),
+                false,
+                observer,
+            )
+            app.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(AodWallpaperBlurSettings.KEY_WALLPAPER_BLUR),
+                false,
+                observer,
+            )
+            aodBrightnessSettingObserver = observer
+            updateAodBrightnessBoost(app)
+            updateAodWallpaperBlur(app)
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] AOD brightness observer failed: ${t.stackTraceToString()}",
+            )
+        }
+    }
+
+    private fun updateAodBrightnessBoost(context: Context) {
+        val enabled = try {
+            Settings.Secure.getInt(
+                context.contentResolver,
+                AodBrightnessSettings.KEY_ENABLED,
+                0,
+            ) != 0
+        } catch (_: Throwable) {
+            false
+        }
+        val level = try {
+            Settings.Secure.getInt(
+                context.contentResolver,
+                AodBrightnessSettings.KEY_LEVEL,
+                AodBrightnessSettings.DEFAULT_LEVEL,
+            ).coerceIn(0, 100)
+        } catch (_: Throwable) {
+            AodBrightnessSettings.DEFAULT_LEVEL
+        }
+        aodBrightnessBoostEnabled = enabled
+        aodBrightnessBoostLevel = level
+        XposedBridge.log(
+            "[DualQuickPanel] AOD brightness boost enabled=$enabled level=$level",
+        )
+    }
+
+    private fun updateAodWallpaperBlur(context: Context) {
+        val enabled = try {
+            Settings.Secure.getInt(
+                context.contentResolver,
+                AodWallpaperBlurSettings.KEY_WALLPAPER_BLUR,
+                1,
+            ) != 0
+        } catch (_: Throwable) {
+            true
+        }
+        aodWallpaperBlurEnabled = enabled
+        XposedBridge.log("[DualQuickPanel] AOD wallpaper blur enabled=$enabled")
+    }
+
+    private fun setupFingerprintSettingObserver(app: Application) {
+        if (fingerprintSettingObserver != null) return
+        try {
+            val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    updateFingerprintWhiteBackground(app)
+                }
+            }
+            app.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(FingerprintSettings.KEY_WHITE_BACKGROUND),
+                false,
+                observer,
+            )
+            fingerprintSettingObserver = observer
+            updateFingerprintWhiteBackground(app)
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] fingerprint setting observer failed: ${t.stackTraceToString()}",
+            )
+        }
+    }
+
+    private fun updateFingerprintWhiteBackground(context: Context) {
+        val enabled = try {
+            Settings.Secure.getInt(
+                context.contentResolver,
+                FingerprintSettings.KEY_WHITE_BACKGROUND,
+                1,
+            ) != 0
+        } catch (_: Throwable) {
+            true
+        }
+        fingerprintWhiteBackgroundEnabled = enabled
+        for (state in fingerprintBackgroundStateFlows) {
+            try {
+                XposedHelpers.callMethod(state, "setValue", enabled)
+            } catch (t: Throwable) {
+                XposedBridge.log(
+                    "[DualQuickPanel] fingerprint background state update failed: $t",
+                )
+            }
+        }
+        XposedBridge.log(
+            "[DualQuickPanel] fingerprint white background enabled=$enabled " +
+                "flows=${fingerprintBackgroundStateFlows.size}",
+        )
+    }
+
+    /**
+     * DozeScreenBrightness asks clampToDimBrightnessForScreenOff for the final
+     * value passed to DozeService.setDozeScreenBrightness. Raising its return
+     * value in AOD states therefore increases the panel brightness without
+     * touching normal screen brightness or notification pulses.
+     */
+    private fun hookAodBrightnessBoost() {
+        val brightnessClass = XposedHelpers.findClass(
+            "com.android.systemui.doze.DozeScreenBrightness",
+            classLoader,
+        )
+        XposedHelpers.findAndHookMethod(
+            brightnessClass,
+            "clampToDimBrightnessForScreenOff",
+            Float::class.javaPrimitiveType,
+            object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    if (!aodBrightnessBoostEnabled) return
+                    val stateName = try {
+                        XposedHelpers.getObjectField(param.thisObject, "mState")?.toString()
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    val original = (param.result as? Number)?.toFloat() ?: return
+                    if (!original.isFinite()) return
+                    val target = aodBrightnessBoostLevel.coerceIn(0, 100) / 100f
+                    val diagnostic = try {
+                        "state=$stateName original=$original target=$target " +
+                            "default=${XposedHelpers.getFloatField(param.thisObject, "mDefaultDozeBrightness")} " +
+                            "paused=${XposedHelpers.getBooleanField(param.thisObject, "mPaused")} " +
+                            "screenOff=${XposedHelpers.getBooleanField(param.thisObject, "mScreenOff")} " +
+                            "registered=${XposedHelpers.getBooleanField(param.thisObject, "mRegistered")} " +
+                            "sensor=${XposedHelpers.getIntField(param.thisObject, "mLastSensorValue")}"
+                    } catch (_: Throwable) {
+                        "state=$stateName original=$original target=$target"
+                    }
+                    if (diagnostic != aodLastClampDiagnostic) {
+                        aodLastClampDiagnostic = diagnostic
+                        XposedBridge.log("[DualQuickPanel] AOD clamp $diagnostic")
+                    }
+                    if (stateName?.contains("AOD") != true) return
+                    if (target > original) {
+                        param.result = target
+                    }
+                }
+            },
+        )
+        XposedBridge.log("[DualQuickPanel] AOD brightness boost hook installed")
+    }
+
+    /**
+     * After the first few seconds the light sensor starts applying AOD dimming
+     * scrims (and a wallpaper scrim) which visually cancels a brightness floor.
+     * Suppress those scrims only while the boost enhancement is enabled.
+     */
+    private fun hookAodDimmingScrims() {
+        val hostClass = XposedHelpers.findClass(
+            "com.android.systemui.statusbar.phone.DozeServiceHost",
+            classLoader,
+        )
+        var installed = 0
+        val hook = object : XC_MethodHook() {
+            override fun beforeHookedMethod(param: MethodHookParam) {
+                if (aodBrightnessBoostEnabled) {
+                    param.args[0] = 0f
+                }
+            }
+        }
+        for (methodName in listOf("setAodDimmingScrim", "setAodWallpaperDimmingScrim")) {
+            try {
+                XposedHelpers.findAndHookMethod(
+                    hostClass,
+                    methodName,
+                    Float::class.javaPrimitiveType,
+                    hook,
+                )
+                installed++
+            } catch (t: Throwable) {
+                XposedBridge.log(
+                    "[DualQuickPanel] AOD scrim hook unavailable for $methodName: $t",
+                )
+            }
+        }
+        XposedBridge.log("[DualQuickPanel] AOD dimming scrim hooks installed=$installed")
+    }
+
+    /**
+     * Android's display pipeline applies a substantial lower-luminance limit
+     * to the DOZE display state, even when the requested doze brightness is
+     * high. Keep the AOD panel in the normal ON display state while the boost
+     * is enabled so it stays at the brightness the user selected. AOD is
+     * still driven by DozeService; turning the boost off restores normal DOZE.
+     */
+    private fun hookAodDisplayState() {
+        val serviceClass = XposedHelpers.findClass(
+            "com.android.systemui.doze.DozeService",
+            classLoader,
+        )
+        XposedHelpers.findAndHookMethod(
+            serviceClass,
+            "setDozeScreenState",
+            Int::class.javaPrimitiveType,
+            object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    if (!aodBrightnessBoostEnabled) return
+                    val requested = param.args[0] as? Int ?: return
+                    if (requested != 3) return
+                    val machine = try {
+                        XposedHelpers.getObjectField(param.thisObject, "mDozeMachine")
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    val stateName = try {
+                        if (machine != null) {
+                            XposedHelpers.getObjectField(machine, "mState")?.toString()
+                        } else {
+                            null
+                        }
+                    } catch (_: Throwable) {
+                        null
+                    }
+                    val diagnostic = "requested=$requested state=$stateName"
+                    if (diagnostic != aodLastDisplayStateDiagnostic) {
+                        aodLastDisplayStateDiagnostic = diagnostic
+                        XposedBridge.log("[DualQuickPanel] AOD display state $diagnostic")
+                    }
+                    if (stateName?.contains("AOD") != true) return
+                    param.args[0] = 2
+                }
+            },
+        )
+        XposedBridge.log("[DualQuickPanel] AOD service display state hook installed")
+    }
+
+    /**
+     * The AOD wallpaper blur has two sources in SceneTransitionBlurViewModel:
+     * 1. blurRadius(Scenes.Lockscreen) returns half the max radius after the
+     *    ambient AOD transition finishes.
+     * 2. aodBlurRadius is animated by the AOD transition and is read as a
+     *    lower bound in WindowBackgroundBlur.
+     * Suppress both while the wallpaper-blur option is disabled.
+     */
+    private fun hookAodWallpaperBlur() {
+        val viewModelClass = XposedHelpers.findClass(
+            "com.android.systemui.scene.ui.viewmodel.SceneTransitionBlurViewModel",
+            classLoader,
+        )
+        val scenesClass = XposedHelpers.findClass(
+            "com.android.systemui.scene.shared.model.Scenes",
+            classLoader,
+        )
+        val lockscreenKey = XposedHelpers.getStaticObjectField(scenesClass, "Lockscreen")
+        var installed = 0
+        val radiusHooks = XposedBridge.hookAllMethods(
+            viewModelClass,
+            "blurRadius",
+            object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    if (aodWallpaperBlurEnabled) return
+                    if (param.args.firstOrNull() === lockscreenKey) {
+                        param.result = 0f
+                    }
+                }
+            },
+        )
+        installed += radiusHooks.size
+        try {
+            val emitClass = XposedHelpers.findClass(
+                "com.android.systemui.scene.ui.viewmodel.SceneTransitionBlurViewModel\$onActivated\$3\$1\$2",
+                classLoader,
+            )
+            val emitHooks = XposedBridge.hookAllMethods(
+                emitClass,
+                "emit",
+                object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        // This collector class is shared by two flows. Only the
+                        // AOD-blur flow emits a Number; the communal flow emits
+                        // a CommunalBackgroundType enum, which must not be
+                        // replaced with a Float.
+                        if (!aodWallpaperBlurEnabled && param.args.firstOrNull() is Number) {
+                            param.args[0] = 0f
+                        }
+                    }
+                },
+            )
+            installed += emitHooks.size
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] AOD blur radius flow hook unavailable: $t",
+            )
+        }
+        XposedBridge.log("[DualQuickPanel] AOD wallpaper blur hooks installed=$installed")
+    }
+
+    /**
+     * DeviceEntryIconViewModel.useBackgroundProtection is the state that
+     * makes the white circular background behind the UDFPS fingerprint icon
+     * visible. Replace that flow with our own state so it can be toggled live
+     * without changing the underlying UDFPS support flag (isUdfpsSupported).
+     */
+    private fun hookFingerprintBackgroundProtection() {
+        val viewModelClass = XposedHelpers.findClass(
+            "com.android.systemui.keyguard.ui.viewmodel.DeviceEntryIconViewModel",
+            classLoader,
+        )
+        XposedBridge.hookAllConstructors(
+            viewModelClass,
+            object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    try {
+                        val stateFlowKt = XposedHelpers.findClass(
+                            "kotlinx.coroutines.flow.StateFlowKt",
+                            classLoader,
+                        )
+                        val mutableStateFlow = XposedHelpers.callStaticMethod(
+                            stateFlowKt,
+                            "MutableStateFlow",
+                            fingerprintWhiteBackgroundEnabled,
+                        )
+                        val readonlyClass = XposedHelpers.findClass(
+                            "kotlinx.coroutines.flow.ReadonlyStateFlow",
+                            classLoader,
+                        )
+                        val mutableStateFlowClass = XposedHelpers.findClass(
+                            "kotlinx.coroutines.flow.MutableStateFlow",
+                            classLoader,
+                        )
+                        val ctor = XposedHelpers.findConstructorExact(
+                            readonlyClass,
+                            mutableStateFlowClass,
+                        )
+                        val readonly = ctor.newInstance(mutableStateFlow)
+                        XposedHelpers.setObjectField(
+                            param.thisObject,
+                            "useBackgroundProtection",
+                            readonly,
+                        )
+                        fingerprintBackgroundStateFlows.add(mutableStateFlow)
+                        XposedBridge.log(
+                            "[DualQuickPanel] fingerprint white background state installed " +
+                                "enabled=$fingerprintWhiteBackgroundEnabled",
+                        )
+                    } catch (t: Throwable) {
+                        XposedBridge.log(
+                            "[DualQuickPanel] fingerprint background state hook failed: ${t.stackTraceToString()}",
+                        )
+                    }
+                }
+            },
+        )
+        XposedBridge.log("[DualQuickPanel] fingerprint background hook installed")
+    }
+
+    /**
+     * Replaces the UDFPS foreground icon on the device-entry view with a
+     * user-selected 250px text/emoji or transparent image drawable. The
+     * original animated state-list drawable is kept per ImageView and put
+     * back whenever the foreground icon is not the fingerprint or no custom
+     * style is configured.
+     */
+    private fun hookFingerprintCustomIcon() {
+        val emitClass = XposedHelpers.findClass(
+            "com.android.systemui.keyguard.ui.binder.DeviceEntryIconViewBinder\$bind\$4\$1\$1\$1",
+            classLoader,
+        )
+        val iconViewClass = XposedHelpers.findClass(
+            "com.android.systemui.keyguard.ui.view.DeviceEntryIconView",
+            classLoader,
+        )
+        val hooks = XposedBridge.hookAllMethods(
+            emitClass,
+            "emit",
+            object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    val iconViewModel = param.args.firstOrNull() ?: return
+                    val imageView = try {
+                        XposedHelpers.getObjectField(
+                            param.thisObject,
+                            "\$fgIconView",
+                        ) as? ImageView
+                    } catch (_: Throwable) {
+                        null
+                    } ?: return
+                    try {
+                        updateFingerprintCustomIcon(imageView, iconViewModel, iconViewClass)
+                    } catch (t: Throwable) {
+                        XposedBridge.log(
+                            "[DualQuickPanel] custom fingerprint icon update failed: $t",
+                        )
+                    }
+                }
+            },
+        )
+        XposedBridge.log(
+            "[DualQuickPanel] custom fingerprint icon hooks installed=${hooks.size}",
+        )
+    }
+
+    private fun updateFingerprintCustomIcon(
+        imageView: ImageView,
+        iconViewModel: Any,
+        iconViewClass: Class<*>,
+    ) {
+        val iconType = try {
+            XposedHelpers.getObjectField(iconViewModel, "type")
+        } catch (_: Throwable) {
+            null
+        } ?: return
+        val rawStyle = if (iconType.toString() == "FINGERPRINT") {
+            try {
+                Settings.Secure.getString(
+                    imageView.context.contentResolver,
+                    FingerprintStyleSettings.KEY_CUSTOM_STYLE,
+                )
+            } catch (_: Throwable) {
+                null
+            }
+        } else {
+            null
+        }
+        val customStyle = FingerprintStyleSettings.parse(rawStyle)
+        val originalDrawable = fingerprintOriginalIconDrawables[imageView]
+        if (customStyle == null) {
+            if (originalDrawable != null) {
+                fingerprintOriginalIconDrawables.remove(imageView)
+                fingerprintOriginalIconLayoutParams.remove(imageView)?.let {
+                    imageView.layoutParams = it
+                }
+                fingerprintOriginalIconClipStates.remove(imageView)?.forEach { (group, original) ->
+                    group.clipChildren = original.first
+                    group.clipToPadding = original.second
+                }
+                restoreFingerprintIcon(imageView, iconViewModel, iconViewClass, originalDrawable)
+                // Clearing the custom style only restores the stock foreground
+                // icon. Re-apply the separate white-background preference so
+                // it cannot fall back to the stock default at the same time.
+                try {
+                    updateFingerprintWhiteBackground(imageView.context)
+                } catch (t: Throwable) {
+                    XposedBridge.log(
+                        "[DualQuickPanel] fingerprint white background reapply failed: $t",
+                    )
+                }
+            }
+            return
+        }
+        val tint = try {
+            XposedHelpers.getIntField(iconViewModel, "tint")
+        } catch (_: Throwable) {
+            Color.WHITE
+        }
+        val requestedSize = try {
+            Settings.Secure.getInt(
+                imageView.context.contentResolver,
+                FingerprintStyleSettings.KEY_CUSTOM_SIZE,
+                FingerprintStyleRenderer.ICON_SIZE_PX,
+            )
+        } catch (_: Throwable) {
+            FingerprintStyleRenderer.ICON_SIZE_PX
+        }.coerceIn(
+            FingerprintStyleRenderer.MIN_ICON_SIZE_PX,
+            FingerprintStyleRenderer.MAX_ICON_SIZE_PX,
+        )
+        val bitmap = cachedFingerprintIconBitmap(
+            rawStyle.orEmpty(),
+            customStyle,
+            tint,
+            requestedSize,
+        )
+            ?: return
+        bitmap.density = imageView.resources.displayMetrics.densityDpi
+        if (originalDrawable == null) {
+            fingerprintOriginalIconDrawables[imageView] = imageView.drawable
+            imageView.layoutParams?.let {
+                fingerprintOriginalIconLayoutParams[imageView] = it
+            }
+        }
+        val layoutDiagnostic = buildString {
+            var current: View? = imageView
+            var depth = 0
+            while (current != null && depth < 5) {
+                append(current.javaClass.simpleName)
+                append(':')
+                append(current.width)
+                append('x')
+                append(current.height)
+                if (current is ViewGroup) {
+                    append('(')
+                    append("clip=${current.clipChildren}")
+                    append(')')
+                }
+                current = current.parent as? View
+                if (current != null) append(" <- ")
+                depth++
+            }
+        }
+        if (layoutDiagnostic != fingerprintIconLayoutDiagnostic ||
+            requestedSize != fingerprintIconLayoutDiagnosticSize
+        ) {
+            fingerprintIconLayoutDiagnostic = layoutDiagnostic
+            fingerprintIconLayoutDiagnosticSize = requestedSize
+            XposedBridge.log(
+                "[DualQuickPanel] fingerprint icon layout size=$requestedSize $layoutDiagnostic",
+            )
+        }
+        val currentParams = imageView.layoutParams
+        if (currentParams == null ||
+            currentParams.width != requestedSize ||
+            currentParams.height != requestedSize
+        ) {
+            imageView.layoutParams = FrameLayout.LayoutParams(
+                requestedSize,
+                requestedSize,
+                Gravity.CENTER,
+            )
+        }
+        // The stock foreground icon is sized for about 250px. A larger custom
+        // icon needs extra space without moving its center. Let the enlarged
+        // ImageView overflow the small icon containers; stop once an ancestor
+        // is already large enough (typically the full-screen Compose host).
+        val originalClips = fingerprintOriginalIconClipStates.getOrPut(imageView) {
+            WeakHashMap()
+        }
+        var ancestor = imageView.parent as? ViewGroup
+        var ancestorDepth = 0
+        while (ancestor != null && ancestorDepth < 4) {
+            if (ancestor.width >= requestedSize && ancestor.height >= requestedSize) {
+                break
+            }
+            originalClips.putIfAbsent(
+                ancestor,
+                Pair(ancestor.clipChildren, ancestor.clipToPadding),
+            )
+            if (ancestor.clipChildren) ancestor.clipChildren = false
+            if (ancestor.clipToPadding) ancestor.clipToPadding = false
+            ancestor = ancestor.parent as? ViewGroup
+            ancestorDepth++
+        }
+        imageView.setImageDrawable(BitmapDrawable(imageView.resources, bitmap))
+        imageView.imageTintList = null
+        imageView.scaleType = ImageView.ScaleType.CENTER
+        imageView.setPadding(0, 0, 0, 0)
+    }
+
+    private fun cachedFingerprintIconBitmap(
+        rawStyle: String,
+        customStyle: FingerprintCustomStyle,
+        tint: Int,
+        requestedSize: Int,
+    ): Bitmap? {
+        val key = "$rawStyle|$tint|$requestedSize"
+        val cached = fingerprintCustomIconBitmap
+        if (cached != null && key == fingerprintCustomIconKey) return cached
+        val bitmap = FingerprintStyleRenderer.render(
+            customStyle,
+            tint,
+            requestedSize,
+        ) ?: return null
+        fingerprintCustomIconBitmap = bitmap
+        fingerprintCustomIconKey = key
+        return bitmap
+    }
+
+    private fun restoreFingerprintIcon(
+        imageView: ImageView,
+        iconViewModel: Any,
+        iconViewClass: Class<*>,
+        originalDrawable: Drawable,
+    ) {
+        imageView.setImageDrawable(originalDrawable)
+        imageView.scaleType = ImageView.ScaleType.CENTER_CROP
+        val padding = try {
+            XposedHelpers.getIntField(iconViewModel, "padding")
+        } catch (_: Throwable) {
+            imageView.paddingLeft
+        }
+        imageView.setPadding(padding, padding, padding, padding)
+        val useAodVariant = try {
+            XposedHelpers.getBooleanField(iconViewModel, "useAodVariant")
+        } catch (_: Throwable) {
+            false
+        }
+        val iconType = try {
+            XposedHelpers.getObjectField(iconViewModel, "type")
+        } catch (_: Throwable) {
+            null
+        }
+        if (iconType != null) {
+            try {
+                val state = XposedHelpers.callStaticMethod(
+                    iconViewClass,
+                    "getIconState",
+                    iconType,
+                    useAodVariant,
+                ) as? IntArray
+                if (state != null) imageView.setImageState(state, false)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /**
+     * Android 17 app bubbles are launched by the WM Shell BubbleController.
+     * Keep the live controller instance so a broadcast bridge can ask it to
+     * expand any installed app's launcher intent as a bubble.
+     */
+    private fun hookBubbleController() {
+        val capture = object : XC_MethodHook() {
+            override fun afterHookedMethod(param: MethodHookParam) {
+                val candidate = listOfNotNull(param.result, param.thisObject)
+                    .firstOrNull {
+                        it.javaClass.name == "com.android.wm.shell.bubbles.BubbleController"
+                    }
+                    ?: return
+                if (bubbleControllerRef !== candidate) {
+                    bubbleControllerRef = candidate
+                    XposedBridge.log("[DualQuickPanel] bubble controller instance captured")
+                }
+            }
+        }
+        var hooksInstalled = 0
+        try {
+            val factoryClass = XposedHelpers.findClass(
+                "com.android.wm.shell.dagger.BubbleModule_ProvideBubbleControllerFactory",
+                classLoader,
+            )
+            val factoryHooks = XposedBridge.hookAllMethods(
+                factoryClass,
+                "provideBubbleController",
+                capture,
+            )
+            hooksInstalled += factoryHooks.size
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] bubble factory hook unavailable: ${t.message}",
+            )
+        }
+        try {
+            val controllerClass = XposedHelpers.findClass(
+                "com.android.wm.shell.bubbles.BubbleController",
+                classLoader,
+            )
+            for (methodName in listOf("onUserChanged", "onConfigurationChanged", "onThemeChanged")) {
+                val methodHooks = XposedBridge.hookAllMethods(
+                    controllerClass,
+                    methodName,
+                    capture,
+                )
+                hooksInstalled += methodHooks.size
+            }
+            // Android hides the bubble bar (and its + panel) when the last
+            // active bubble is swiped away, even though our added apps remain
+            // in the overflow list. Treat app bubbles in overflow as content
+            // that keeps the bar available so the add panel stays reachable.
+            val hasBubblesHooks = XposedBridge.hookAllMethods(
+                controllerClass,
+                "hasBubbles",
+                object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        if (param.result as? Boolean != false) return
+                        try {
+                            val bubbleData = XposedHelpers.getObjectField(
+                                param.thisObject,
+                                "mBubbleData",
+                            ) ?: return
+                            val overflow = XposedHelpers.callMethod(
+                                bubbleData,
+                                "getOverflowBubbles",
+                            ) as? List<*> ?: return
+                            if (overflow.any {
+                                    XposedHelpers.callMethod(it, "isApp") as? Boolean == true
+                                }
+                            ) {
+                                param.result = true
+                            }
+                        } catch (_: Throwable) {
+                        }
+                    }
+                },
+            )
+            hooksInstalled += hasBubblesHooks.size
+            try {
+                val callbackClass = XposedHelpers.findClass(
+                    "com.android.wm.shell.bubbles.BubbleController\$6",
+                    classLoader,
+                )
+                val visibilityHooks = XposedBridge.hookAllMethods(
+                    callbackClass,
+                    "updateVisibility",
+                    object : XC_MethodHook() {
+                        override fun beforeHookedMethod(param: MethodHookParam) {
+                            if (param.args.firstOrNull() as? Boolean != false) return
+                            try {
+                                val controller = bubbleControllerRef ?: return
+                                // Never keep the bar over the keyguard or while
+                                // the shade/device is not in the entered state.
+                                if (!XposedHelpers.getBooleanField(
+                                        controller,
+                                        "mIsEntered",
+                                    )
+                                ) {
+                                    return
+                                }
+                                if (bubbleOverflowHasAppBubble(controller)) {
+                                    param.args[0] = true
+                                }
+                            } catch (_: Throwable) {
+                            }
+                        }
+                    },
+                )
+            hooksInstalled += visibilityHooks.size
+            // When the last active app bubble is swiped away, keep the app
+            // add panel reachable: reopen the overflow panel that holds the
+            // apps synced from the Bubbles settings page.
+            val updateViewsHooks = XposedBridge.hookAllMethods(
+                controllerClass,
+                "updateBubbleViews",
+                object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        try {
+                            maybeKeepOverflowAfterLastBubble(param.thisObject)
+                        } catch (_: Throwable) {
+                        }
+                    }
+                },
+            )
+            hooksInstalled += updateViewsHooks.size
+            try {
+                val bubbleDataClass = XposedHelpers.findClass(
+                    "com.android.wm.shell.bubbles.BubbleData",
+                    classLoader,
+                )
+                val dispatchHooks = XposedBridge.hookAllMethods(
+                    bubbleDataClass,
+                    "dispatchPendingChanges",
+                    object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            try {
+                                val controller = bubbleControllerRef ?: return
+                                maybeKeepOverflowAfterLastBubble(controller)
+                            } catch (_: Throwable) {
+                            }
+                        }
+                    },
+                )
+                hooksInstalled += dispatchHooks.size
+                val dataHasBubblesHooks = XposedBridge.hookAllMethods(
+                    bubbleDataClass,
+                    "hasBubbles",
+                    object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            if (param.result as? Boolean != false) return
+                            try {
+                                val overflow = XposedHelpers.callMethod(
+                                    param.thisObject,
+                                    "getOverflowBubbles",
+                                ) as? List<*> ?: return
+                                if (overflow.any {
+                                        XposedHelpers.callMethod(it, "isApp") as? Boolean == true
+                                    }
+                                ) {
+                                    param.result = true
+                                }
+                            } catch (_: Throwable) {
+                            }
+                        }
+                    },
+                )
+                hooksInstalled += dataHasBubblesHooks.size
+            } catch (t: Throwable) {
+                XposedBridge.log(
+                    "[DualQuickPanel] bubble dispatch hook unavailable: ${t.message}",
+                )
+            }
+            try {
+                XposedHelpers.findAndHookMethod(
+                    controllerClass,
+                    "removeFromWindowManagerMaybe",
+                    object : XC_MethodHook() {
+                        override fun beforeHookedMethod(param: MethodHookParam) {
+                            try {
+                                val controller = param.thisObject
+                                if (!XposedHelpers.getBooleanField(controller, "mIsEntered")) {
+                                    return
+                                }
+                                val bubbleData = XposedHelpers.getObjectField(
+                                    controller,
+                                    "mBubbleData",
+                                ) ?: return
+                                val activeCount = (
+                                    XposedHelpers.getObjectField(bubbleData, "mBubbles")
+                                        as? List<*>
+                                    )?.size ?: return
+                                if (activeCount == 0 &&
+                                    bubbleOverflowHasAppBubble(controller)
+                                ) {
+                                    // Keep the bubble bar window alive for the
+                                    // overflow-only state; otherwise its layer
+                                    // view is destroyed and the + add panel is
+                                    // unreachable after swiping the last bubble.
+                                    param.setResult(null)
+                                    XposedBridge.log(
+                                        "[DualQuickPanel] kept bubble window for overflow apps",
+                                    )
+                                }
+                            } catch (_: Throwable) {
+                            }
+                        }
+                    },
+                )
+                hooksInstalled += 1
+            } catch (t: Throwable) {
+                XposedBridge.log(
+                    "[DualQuickPanel] bubble window retention hook unavailable: ${t.message}",
+                )
+            }
+        } catch (t: Throwable) {
+                XposedBridge.log(
+                    "[DualQuickPanel] bubble visibility callback hook unavailable: " +
+                        "${t.message}",
+                )
+            }
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] bubble controller capture hooks unavailable: ${t.message}",
+            )
+        }
+        XposedBridge.log("[DualQuickPanel] bubble controller hook installed hooks=$hooksInstalled")
+    }
+
+    /**
+     * Optional edge-back gesture: holding a side-swipe-back gesture for the
+     * configured number of seconds (1–15) and releasing it opens the same
+     * bubble add-app panel. Quick back swipes are untouched.
+     */
+    private fun hookBubbleBackGesture() {
+        val handlerClass = XposedHelpers.findClass(
+            "com.android.systemui.navigationbar.gestural.DisplayBackGestureHandlerImpl",
+            classLoader,
+        )
+        val hooks = XposedBridge.hookAllMethods(
+            handlerClass,
+            "onMotionEvent",
+            object : XC_MethodHook() {
+                override fun beforeHookedMethod(param: MethodHookParam) {
+                    try {
+                        val event = param.args.firstOrNull() as? MotionEvent ?: return
+                        val context = appContextRef ?: return
+                        if (!BubbleBackGestureSettings.readEnabled(context)) {
+                            bubbleBackHoldTimerToken++
+                            bubbleBackHoldScheduledDownTime = -1L
+                            bubbleBackHoldTriggered = false
+                            bubbleBackHoldInstantForGesture = false
+                            return
+                        }
+                        val thresholdMs = BubbleBackGestureSettings.readSeconds(context).toLong() * 1000L
+                        val instant = BubbleBackGestureSettings.readInstantEnabled(context)
+                        val elapsedMs = event.eventTime - event.downTime
+                        when (event.actionMasked) {
+                            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                                if (instant &&
+                                    event.downTime != bubbleBackHoldScheduledDownTime
+                                ) {
+                                    val token = ++bubbleBackHoldTimerToken
+                                    bubbleBackHoldScheduledDownTime = event.downTime
+                                    bubbleBackHoldTriggered = false
+                                    bubbleBackHoldInstantForGesture = true
+                                    val remainingMs = thresholdMs - elapsedMs
+                                    if (remainingMs <= 0) {
+                                        bubbleBackHoldTriggered = true
+                                        XposedBridge.log(
+                                            "[DualQuickPanel] bubble back hold threshold reached; " +
+                                                "opening without release",
+                                        )
+                                        Handler(Looper.getMainLooper()).post {
+                                            openBubbleAddPanelFromBackGesture()
+                                        }
+                                    } else {
+                                        Handler(Looper.getMainLooper()).postDelayed(
+                                            {
+                                                if (token == bubbleBackHoldTimerToken &&
+                                                    !bubbleBackHoldTriggered
+                                                ) {
+                                                    bubbleBackHoldTriggered = true
+                                                    XposedBridge.log(
+                                                        "[DualQuickPanel] bubble back hold threshold " +
+                                                            "reached; opening without release",
+                                                    )
+                                                    openBubbleAddPanelFromBackGesture()
+                                                }
+                                            },
+                                            remainingMs,
+                                        )
+                                    }
+                                }
+                            }
+                            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                bubbleBackHoldTimerToken++
+                                bubbleBackHoldScheduledDownTime = -1L
+                                val wasTriggered = bubbleBackHoldTriggered
+                                val wasInstant = bubbleBackHoldInstantForGesture
+                                bubbleBackHoldTriggered = false
+                                bubbleBackHoldInstantForGesture = false
+                                if (wasInstant) {
+                                    if (wasTriggered) {
+                                        // Releasing the original back gesture may collapse
+                                        // the just-opened panel; re-open it after release.
+                                        XposedBridge.log(
+                                            "[DualQuickPanel] bubble back released after early open; " +
+                                                "re-opening panel",
+                                        )
+                                        Handler(Looper.getMainLooper()).postDelayed(
+                                            { openBubbleAddPanelFromBackGesture() },
+                                            250,
+                                        )
+                                    }
+                                    return
+                                }
+                                if (event.actionMasked != MotionEvent.ACTION_UP) return
+                                if (elapsedMs < thresholdMs) return
+                                val eventTime = event.eventTime
+                                if (eventTime == bubbleBackHoldLastEventTime) return
+                                bubbleBackHoldLastEventTime = eventTime
+                                XposedBridge.log(
+                                    "[DualQuickPanel] bubble back hold detected elapsed=${elapsedMs}ms " +
+                                        "threshold=${thresholdMs}ms",
+                                )
+                                Handler(Looper.getMainLooper()).postDelayed(
+                                    { openBubbleAddPanelFromBackGesture() },
+                                    200,
+                                )
+                            }
+                        }
+                    } catch (t: Throwable) {
+                        XposedBridge.log(
+                            "[DualQuickPanel] bubble back gesture handling failed: ${t.message}",
+                        )
+                    }
+                }
+            },
+        )
+        XposedBridge.log(
+            "[DualQuickPanel] bubble back gesture hook installed methods=${hooks.size}",
+        )
+    }
+
+    private fun openBubbleAddPanelFromBackGesture() {
+        try {
+            val controller = bubbleControllerRef
+            if (controller == null) {
+                XposedBridge.log("[DualQuickPanel] bubble back gesture: controller not ready")
+                return
+            }
+            runOnBubbleMain(controller) {
+                try {
+                    if (!XposedHelpers.getBooleanField(controller, "mIsEntered")) return@runOnBubbleMain
+                    if (XposedHelpers.getObjectField(controller, "mStackView") == null) {
+                        try {
+                            XposedHelpers.callMethod(
+                                controller,
+                                "ensureBubbleViewsAndWindowCreated",
+                            )
+                        } catch (t: Throwable) {
+                            XposedBridge.log(
+                                "[DualQuickPanel] bubble back ensure failed: ${t.message}",
+                            )
+                        }
+                    }
+                    val stackView = XposedHelpers.getObjectField(controller, "mStackView")
+                    if (stackView != null) {
+                        val bubbleOverflow = XposedHelpers.getObjectField(
+                            stackView,
+                            "mBubbleOverflow",
+                        )
+                        val overflowIcon = XposedHelpers.callMethod(
+                            bubbleOverflow,
+                            "getIconView",
+                        ) as? View
+                        if (overflowIcon != null) {
+                            overflowIcon.performClick()
+                            XposedBridge.log(
+                                "[DualQuickPanel] bubble add panel opened by back hold",
+                            )
+                            return@runOnBubbleMain
+                        }
+                    }
+                    XposedBridge.log(
+                        "[DualQuickPanel] bubble add panel back gesture: stack/icon unavailable",
+                    )
+                } catch (t: Throwable) {
+                    XposedBridge.log(
+                        "[DualQuickPanel] bubble add panel back gesture failed: " +
+                            t.stackTraceToString(),
+                    )
+                }
+            }
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] bubble back gesture dispatch failed: ${t.message}",
+            )
+        }
+    }
+
+    private fun bubbleOverflowHasAppBubble(controller: Any): Boolean {
+        return try {
+            val bubbleData = XposedHelpers.getObjectField(controller, "mBubbleData")
+                ?: return false
+            val overflow = XposedHelpers.callMethod(
+                bubbleData,
+                "getOverflowBubbles",
+            ) as? List<*> ?: return false
+            overflow.any { XposedHelpers.callMethod(it, "isApp") as? Boolean == true }
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * Called after bubble-state refreshes. If the final active bubble just
+     * left (so hasBubbles() would become false), immediately expand the
+     * overflow panel instead of letting the bubble bar vanish.
+     */
+    private fun maybeKeepOverflowAfterLastBubble(controller: Any) {
+        try {
+            val bubbleData = XposedHelpers.getObjectField(controller, "mBubbleData")
+                ?: return
+            val activeCount = (
+                XposedHelpers.getObjectField(bubbleData, "mBubbles") as? List<*>
+                )?.size ?: return
+            val previousCount = bubbleTrackedActiveCount
+            bubbleTrackedActiveCount = activeCount
+            if (previousCount <= 0 || activeCount != 0) return
+            if (!XposedHelpers.getBooleanField(controller, "mIsEntered")) return
+            if (!bubbleOverflowHasAppBubble(controller)) return
+            val positioner = XposedHelpers.getObjectField(
+                controller,
+                "mBubblePositioner",
+            ) ?: return
+            var barTop = XposedHelpers.getIntField(
+                positioner,
+                "mBubbleBarTopToScreenBottom",
+            )
+            if (barTop <= 0) {
+                val screenBottom = try {
+                    XposedHelpers.getIntField(
+                        XposedHelpers.getObjectField(positioner, "mScreenRect"),
+                        "bottom",
+                    )
+                } catch (_: Throwable) {
+                    0
+                }
+                val topOnScreen = XposedHelpers.getIntField(
+                    positioner,
+                    "mBubbleBarTopOnScreen",
+                )
+                if (topOnScreen > 0 && screenBottom > topOnScreen) {
+                    barTop = screenBottom - topOnScreen
+                }
+            }
+            if (barTop <= 0) {
+                val context = XposedHelpers.getObjectField(controller, "mContext") as? Context
+                val metrics = context?.resources?.displayMetrics
+                if (metrics != null) {
+                    barTop = metrics.heightPixels - (metrics.density * 100f).toInt()
+                }
+            }
+            if (barTop <= 0) {
+                XposedBridge.log(
+                    "[DualQuickPanel] bubble bar top unavailable for overflow",
+                )
+                return
+            }
+            val showingBubbleBar = try {
+                XposedHelpers.callMethod(controller, "isShowingAsBubbleBar") as? Boolean
+            } catch (_: Throwable) {
+                null
+            }
+            if (showingBubbleBar == false) {
+                // On phones WM Shell uses BubbleStackView, not BubbleBarLayerView.
+                // Its overflow icon click handler shows the same app-add panel
+                // and marks Overflow as the selected expanded bubble before the
+                // controller can tear the stack window down.
+                try {
+                    val stackView = XposedHelpers.getObjectField(controller, "mStackView")
+                    if (stackView != null) {
+                        val bubbleOverflow = XposedHelpers.getObjectField(
+                            stackView,
+                            "mBubbleOverflow",
+                        )
+                        val overflowIcon = XposedHelpers.callMethod(
+                            bubbleOverflow,
+                            "getIconView",
+                        ) as? View
+                        if (overflowIcon != null) {
+                            overflowIcon.performClick()
+                            XposedBridge.log(
+                                "[DualQuickPanel] last bubble removed; opened overflow via stack view",
+                            )
+                            return
+                        }
+                    }
+                } catch (t: Throwable) {
+                    XposedBridge.log(
+                        "[DualQuickPanel] stack overflow click failed: ${t.stackTraceToString()}",
+                    )
+                }
+            }
+            XposedBridge.log(
+                "[DualQuickPanel] last bubble removed; re-expanding overflow barTop=$barTop",
+            )
+            // The controller tears down its layer view in the same update
+            // cycle. Wait for that teardown, then recreate and expand overflow.
+            val looper = Looper.myLooper()
+            if (looper != null) {
+                Handler(looper).postDelayed(
+                    { expandOverflowWhenReady(controller, barTop, 0) },
+                    120,
+                )
+            }
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] keep bubble overflow failed: " + t.stackTraceToString(),
+            )
+        }
+    }
+
+    private fun expandOverflowWhenReady(
+        controller: Any,
+        barTop: Int,
+        attempt: Int,
+    ) {
+        try {
+            if (!XposedHelpers.getBooleanField(controller, "mIsEntered")) return
+            if (!bubbleOverflowHasAppBubble(controller)) return
+            if (XposedHelpers.getObjectField(controller, "mLayerView") == null) {
+                // Launcher can drop the bubble-bar flag together with the last
+                // active bubble. Force bubble-bar mode so ensure creates a
+                // BubbleBarLayerView (the overflow panel lives on that view).
+                try {
+                    XposedHelpers.setBooleanField(
+                        controller,
+                        "mLauncherHasBubbleBar",
+                        true,
+                    )
+                } catch (_: Throwable) {
+                }
+                try {
+                    XposedHelpers.callMethod(controller, "ensureBubbleViewsAndWindowCreated")
+                } catch (t: Throwable) {
+                    XposedBridge.log(
+                        "[DualQuickPanel] overflow ensure failed: ${t.stackTraceToString()}",
+                    )
+                }
+            }
+            if (XposedHelpers.getObjectField(controller, "mLayerView") != null) {
+                XposedHelpers.callMethod(
+                    controller,
+                    "expandStackAndSelectBubbleFromLauncher",
+                    "Overflow",
+                    barTop,
+                )
+                XposedBridge.log(
+                    "[DualQuickPanel] overflow panel kept visible after last bubble " +
+                        "attempt=$attempt barMode=" +
+                        runCatching {
+                            XposedHelpers.callMethod(controller, "isShowingAsBubbleBar")
+                        }.getOrNull(),
+                )
+                return
+            }
+            if (attempt < 20) {
+                val looper = Looper.myLooper() ?: return
+                Handler(looper).postDelayed(
+                    { expandOverflowWhenReady(controller, barTop, attempt + 1) },
+                    100,
+                )
+            } else {
+                XposedBridge.log(
+                    "[DualQuickPanel] overflow panel restore timed out",
+                )
+            }
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] overflow panel restore failed: " + t.stackTraceToString(),
+            )
+        }
+    }
+
+    private fun setupBubbleBridge(app: Application) {
+        if (bubbleBridgeReceiver != null) return
+        try {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) {
+                    if (intent?.action == BubbleLauncher.ACTION_SYNC_BUBBLE_APPS) {
+                        val packages = intent.getStringArrayListExtra(
+                            BubbleLauncher.EXTRA_PACKAGES,
+                        )?.toSet().orEmpty()
+                        Handler(Looper.getMainLooper()).post {
+                            syncBubbleApps(app, packages)
+                        }
+                        return
+                    }
+                    if (intent?.action != BubbleLauncher.ACTION_OPEN_APP_BUBBLE) return
+                    val packageName = intent.getStringExtra(BubbleLauncher.EXTRA_PACKAGE) ?: return
+                    Handler(Looper.getMainLooper()).post {
+                        openAppBubble(app, packageName)
+                    }
+                }
+            }
+            bubbleBridgeReceiver = receiver
+            val filter = IntentFilter().apply {
+                addAction(BubbleLauncher.ACTION_OPEN_APP_BUBBLE)
+                addAction(BubbleLauncher.ACTION_SYNC_BUBBLE_APPS)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                app.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                app.registerReceiver(receiver, filter)
+            }
+            XposedBridge.log("[DualQuickPanel] bubble bridge receiver installed")
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] bubble bridge receiver failed: ${t.stackTraceToString()}",
+            )
+        }
+    }
+
+    /**
+     * Mirrors the launcher's IBubbles.showAppBubble path: create/reuse the
+     * app's bubble and select it, letting BubbleController run its normal
+     * launch-into-bubble transition (including the bubble bar on this device).
+     */
+    private fun openAppBubble(context: Context, packageName: String) {
+        try {
+            val controller = bubbleControllerRef
+            if (controller == null) {
+                XposedBridge.log(
+                    "[DualQuickPanel] app bubble ignored: controller not ready " +
+                        "package=$packageName",
+                )
+                return
+            }
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
+            if (launchIntent == null) {
+                XposedBridge.log(
+                    "[DualQuickPanel] app bubble ignored: no launcher activity " +
+                        "package=$packageName",
+                )
+                return
+            }
+            launchIntent.setPackage(packageName)
+            launchIntent.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED,
+            )
+            runOnBubbleMain(controller) {
+                performOpenAppBubble(controller, launchIntent, packageName)
+            }
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] app bubble request failed package=$packageName: " +
+                    t.stackTraceToString(),
+            )
+        }
+    }
+
+    /**
+     * WM Shell has its own main looper (wmshell.main). Mutating bubble state
+     * or starting its transition from the Android main thread makes
+     * BubbleStackView touch views from the wrong thread.
+     */
+    private fun runOnBubbleMain(controller: Any, action: Runnable) {
+        val mainExecutor = XposedHelpers.getObjectField(controller, "mMainExecutor")
+            ?: throw IllegalStateException("mMainExecutor is null")
+        val executor = mainExecutor as? java.util.concurrent.Executor
+        if (executor != null) {
+            executor.execute(action)
+        } else {
+            XposedHelpers.callMethod(mainExecutor, "execute", action)
+        }
+    }
+
+    private fun syncBubbleApps(context: Context, packages: Set<String>) {
+        try {
+            val controller = bubbleControllerRef
+            if (controller == null) {
+                XposedBridge.log(
+                    "[DualQuickPanel] bubble app sync ignored: controller not ready",
+                )
+                return
+            }
+            runOnBubbleMain(controller) {
+                performSyncBubbleApps(context.applicationContext, controller, packages)
+            }
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] bubble app sync failed: ${t.stackTraceToString()}",
+            )
+        }
+    }
+
+    private fun isAppBubbleForPackage(candidate: Any?, packageName: String): Boolean {
+        if (candidate == null) return false
+        return try {
+            val isApp = XposedHelpers.callMethod(candidate, "isApp") as? Boolean ?: false
+            if (!isApp) return false
+            val bubblePackage = XposedHelpers.callMethod(candidate, "getPackageName") as? String
+            bubblePackage == packageName
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    /**
+     * The page's selected apps are synchronized into BubbleData's overflow
+     * list, which is what the bubble bar's + panel displays. Tapping an item
+     * there promotes it into the bubble bar and opens the app. Apps that
+     * already have a live bubble in the bar are left alone.
+     */
+    private fun performSyncBubbleApps(
+        context: Context,
+        controller: Any,
+        requested: Set<String>,
+    ) {
+        try {
+            val bubbleData = XposedHelpers.getObjectField(controller, "mBubbleData")
+                ?: throw IllegalStateException("mBubbleData is null")
+            val user = android.os.Process.myUserHandle()
+            val previous = bubbleQuickPackages.toSet()
+            var changed = false
+
+            val initialOverflow = bubbleOverflowList(bubbleData)
+            for (packageName in previous - requested) {
+                val bubble = initialOverflow.firstOrNull {
+                    isAppBubbleForPackage(it, packageName)
+                } ?: continue
+                val key = XposedHelpers.callMethod(bubble, "getKey") as? String ?: continue
+                XposedHelpers.callMethod(bubbleData, "doRemove", 5, key)
+                changed = true
+            }
+            bubblePendingOverflow.keys.retainAll(requested)
+            bubbleQuickPackages.clear()
+            bubbleQuickPackages.addAll(requested)
+
+            val activeBubbles = bubbleActiveList(bubbleData)
+            val missing = ArrayList<String>()
+            for (packageName in requested) {
+                if (activeBubbles.any { isAppBubbleForPackage(it, packageName) }) {
+                    bubblePendingOverflow.remove(packageName)
+                    continue
+                }
+                if (bubbleOverflowList(bubbleData).any {
+                        isAppBubbleForPackage(it, packageName)
+                    }
+                ) {
+                    bubblePendingOverflow.remove(packageName)
+                    continue
+                }
+                if (bubblePendingOverflow.containsKey(packageName)) continue
+                missing += packageName
+            }
+
+            if (missing.isNotEmpty()) {
+                try {
+                    XposedHelpers.callMethod(controller, "ensureBubbleViewsAndWindowCreated")
+                } catch (t: Throwable) {
+                    XposedBridge.log(
+                        "[DualQuickPanel] bubble view ensure failed: ${t.message}",
+                    )
+                }
+            }
+            for (packageName in missing) {
+                val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
+                    ?: continue
+                launchIntent.setPackage(packageName)
+                launchIntent.addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED,
+                )
+                val bubble = XposedHelpers.callMethod(
+                    bubbleData,
+                    "getOrCreateBubble",
+                    launchIntent,
+                    user,
+                ) ?: continue
+                bubblePendingOverflow[packageName] = bubble
+                try {
+                    // Overflow rows use the bubble's rendered icon. Preload
+                    // only the shared view info (skipInflation = true), the
+                    // same path SystemUI uses when restoring saved overflow.
+                    val inflateMethod = bubble.javaClass.methods.firstOrNull {
+                        it.name == "inflate" && it.parameterCount == 9
+                    } ?: throw IllegalStateException("Bubble.inflate(...) not found")
+                    inflateMethod.invoke(
+                        bubble,
+                        null,
+                        context,
+                        XposedHelpers.getObjectField(controller, "mExpandedViewManager"),
+                        XposedHelpers.getObjectField(controller, "mBubbleTaskViewFactory"),
+                        XposedHelpers.getObjectField(controller, "mStackView"),
+                        XposedHelpers.getObjectField(controller, "mLayerView"),
+                        XposedHelpers.getObjectField(controller, "mBubbleIconFactory"),
+                        true,
+                        XposedHelpers.getObjectField(
+                            controller,
+                            "mBubbleViewInfoTaskFactory",
+                        ),
+                    )
+                    awaitOverflowBubbleReady(controller, bubbleData, packageName, bubble, 0)
+                } catch (t: Throwable) {
+                    bubblePendingOverflow.remove(packageName)
+                    XposedBridge.log(
+                        "[DualQuickPanel] bubble overflow preload failed " +
+                            "package=$packageName: ${t.stackTraceToString()}",
+                    )
+                }
+            }
+            if (changed) XposedHelpers.callMethod(bubbleData, "dispatchPendingChanges")
+            if (bubbleOverflowHasAppBubble(controller)) {
+                try {
+                    XposedHelpers.callMethod(controller, "updateBubbleViews")
+                } catch (_: Throwable) {
+                }
+            }
+            XposedBridge.log(
+                "[DualQuickPanel] bubble apps synced count=${requested.size} " +
+                    "removed=$changed pending=${bubblePendingOverflow.size}",
+            )
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] bubble app sync action failed: ${t.stackTraceToString()}",
+            )
+        }
+    }
+
+    private fun bubbleOverflowList(bubbleData: Any): List<*> = (
+        XposedHelpers.callMethod(bubbleData, "getOverflowBubbles") as? List<*>
+        ).orEmpty().toList()
+
+    private fun bubbleActiveList(bubbleData: Any): List<*> = (
+        XposedHelpers.getObjectField(bubbleData, "mBubbles") as? List<*>
+        ).orEmpty().toList()
+
+    /**
+     * Bubble.inflate() preloads its shared info (notably mBubbleIcon) on a
+     * background executor. Only move the bubble into overflow once that icon
+     * exists, otherwise BubbleOverflowAdapter crashes when binding its row.
+     */
+    private fun awaitOverflowBubbleReady(
+        controller: Any,
+        bubbleData: Any,
+        packageName: String,
+        bubble: Any,
+        attempt: Int,
+    ) {
+        try {
+            if (packageName !in bubbleQuickPackages) {
+                bubblePendingOverflow.remove(packageName)
+                return
+            }
+            if (XposedHelpers.getObjectField(bubble, "mBubbleIcon") != null) {
+                bubblePendingOverflow.remove(packageName)
+                if (bubbleActiveList(bubbleData).any {
+                        isAppBubbleForPackage(it, packageName)
+                    }
+                ) {
+                    return
+                }
+                if (bubbleOverflowList(bubbleData).any {
+                        isAppBubbleForPackage(it, packageName)
+                    }
+                ) {
+                    return
+                }
+                // 15 = BUBBLE_OVERFLOW_RECOVER, one of the reasons accepted by
+                // BubbleData.doOverflow for placing an app bubble in overflow.
+                XposedHelpers.callMethod(bubbleData, "doOverflow", 15, bubble)
+                XposedHelpers.callMethod(bubbleData, "dispatchPendingChanges")
+                XposedBridge.log(
+                    "[DualQuickPanel] bubble app added to overflow package=$packageName",
+                )
+                return
+            }
+            if (attempt >= 60) {
+                bubblePendingOverflow.remove(packageName)
+                XposedBridge.log(
+                    "[DualQuickPanel] bubble overflow icon timeout package=$packageName",
+                )
+                return
+            }
+            val looper = Looper.myLooper()
+            if (looper == null) {
+                bubblePendingOverflow.remove(packageName)
+                return
+            }
+            Handler(looper).postDelayed(
+                {
+                    awaitOverflowBubbleReady(
+                        controller,
+                        bubbleData,
+                        packageName,
+                        bubble,
+                        attempt + 1,
+                    )
+                },
+                50,
+            )
+        } catch (t: Throwable) {
+            bubblePendingOverflow.remove(packageName)
+            XposedBridge.log(
+                "[DualQuickPanel] bubble overflow await failed " +
+                    "package=$packageName: ${t.message}",
+            )
+        }
+    }
+
+    private fun performOpenAppBubble(
+        controller: Any,
+        launchIntent: Intent,
+        packageName: String,
+    ) {
+        try {
+            val bubbleData = XposedHelpers.getObjectField(controller, "mBubbleData")
+                ?: throw IllegalStateException("mBubbleData is null")
+            val bubble = XposedHelpers.callMethod(
+                bubbleData,
+                "getOrCreateBubble",
+                launchIntent,
+                android.os.Process.myUserHandle(),
+            ) ?: throw IllegalStateException("getOrCreateBubble returned null")
+            XposedHelpers.callMethod(
+                controller,
+                "expandStackAndSelectAppBubble",
+                bubble,
+                null,
+                null,
+            )
+            XposedBridge.log(
+                "[DualQuickPanel] app bubble requested package=$packageName",
+            )
+        } catch (t: Throwable) {
+            XposedBridge.log(
+                "[DualQuickPanel] app bubble action failed package=$packageName: " +
+                    t.stackTraceToString(),
+            )
+        }
+    }
+
+    /**
+ * The legacy StatusBarSignalPolicy still owns the VPN slot and always
      * reports its live state, ignoring icon_blacklist. Hide it explicitly in
      * the posted update lambda, and re-run that lambda when the blacklist
      * changes so toggling VPN is immediate.
@@ -1406,6 +3278,9 @@ internal class SystemUiHooks(private val lpparam: XC_LoadPackage.LoadPackagePara
                     setupPanelSettingObserver(app)
                     setupVpnIconSettingObserver(app)
                     setupShadeContrast(app)
+                    setupAodBrightnessObserver(app)
+                    setupFingerprintSettingObserver(app)
+                    setupBubbleBridge(app)
                     try {
                         val receiver = object : BroadcastReceiver() {
                             override fun onReceive(context: Context?, intent: Intent?) {
@@ -1514,6 +3389,95 @@ internal class SystemUiHooks(private val lpparam: XC_LoadPackage.LoadPackagePara
         private var vpnIconSettingObserver: ContentObserver? = null
 
         private val vpnBlockedSlotHosts = mutableListOf<Any>()
+
+        private val roamingIconHidden = MutableStateFlow(false)
+
+        private val roamingStates = WeakHashMap<Any, Boolean>()
+
+        private val roamingManualWrite = ThreadLocal<Boolean>()
+
+        @Volatile
+        private var roamingSetterHookClass: Class<*>? = null
+
+        private val roamingSetterHookLock = Any()
+
+        @Volatile
+        private var aodBrightnessBoostEnabled = false
+
+        @Volatile
+        private var aodBrightnessBoostLevel = AodBrightnessSettings.DEFAULT_LEVEL
+
+        @Volatile
+        private var aodBrightnessSettingObserver: ContentObserver? = null
+
+        @Volatile
+        private var aodWallpaperBlurEnabled = true
+
+        @Volatile
+        private var fingerprintSettingObserver: ContentObserver? = null
+
+        @Volatile
+        private var fingerprintWhiteBackgroundEnabled = true
+
+        private val fingerprintBackgroundStateFlows =
+            java.util.concurrent.CopyOnWriteArrayList<Any>()
+
+        private val fingerprintOriginalIconDrawables =
+            WeakHashMap<ImageView, Drawable>()
+
+        private val fingerprintOriginalIconLayoutParams =
+            WeakHashMap<ImageView, ViewGroup.LayoutParams>()
+
+        private val fingerprintOriginalIconClipStates =
+            WeakHashMap<ImageView, WeakHashMap<ViewGroup, Pair<Boolean, Boolean>>>()
+
+        @Volatile
+        private var fingerprintCustomIconBitmap: Bitmap? = null
+
+        @Volatile
+        private var fingerprintCustomIconKey: String? = null
+
+        @Volatile
+        private var fingerprintIconLayoutDiagnostic: String? = null
+
+        @Volatile
+        private var fingerprintIconLayoutDiagnosticSize: Int = -1
+
+        @Volatile
+        private var bubbleControllerRef: Any? = null
+
+        @Volatile
+        private var bubbleBridgeReceiver: BroadcastReceiver? = null
+
+        @Volatile
+        private var bubbleTrackedActiveCount: Int = -1
+
+        @Volatile
+        private var bubbleBackHoldLastEventTime: Long = -1L
+
+        @Volatile
+        private var bubbleBackHoldScheduledDownTime: Long = -1L
+
+        @Volatile
+        private var bubbleBackHoldTriggered: Boolean = false
+
+        @Volatile
+        private var bubbleBackHoldInstantForGesture: Boolean = false
+
+        @Volatile
+        private var bubbleBackHoldTimerToken: Long = 0L
+
+        /** Packages currently mirrored into BubbleData's overflow; wmshell.main only. */
+        private val bubbleQuickPackages = LinkedHashSet<String>()
+
+        /** App bubbles waiting for their icon info before entering overflow. */
+        private val bubblePendingOverflow = HashMap<String, Any>()
+
+        @Volatile
+        private var aodLastClampDiagnostic: String? = null
+
+        @Volatile
+        private var aodLastDisplayStateDiagnostic: String? = null
 
         private const val WHITE_COMPOSE = -4294967296L
         private const val BLACK_COMPOSE = -72057594037927936L

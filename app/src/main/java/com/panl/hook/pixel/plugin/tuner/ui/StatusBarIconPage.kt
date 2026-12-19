@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.panl.hook.pixel.plugin.tuner.R
 import com.panl.hook.pixel.plugin.tuner.data.BatteryDisplayMode
 import com.panl.hook.pixel.plugin.tuner.data.ClockDisplayMode
 import com.panl.hook.pixel.plugin.tuner.data.StatusBarIconSettings
@@ -67,6 +68,7 @@ private val statusBarIconToggles = listOf(
     StatusBarIconToggle("cast", "投放"),
     StatusBarIconToggle("hotspot", "热点"),
     StatusBarIconToggle("vpn", "VPN"),
+    StatusBarIconToggle("roaming", "漫游"),
     StatusBarIconToggle("bluetooth", "蓝牙"),
     StatusBarIconToggle("cameratoggle", "相机权限"),
     StatusBarIconToggle("zen", "勿扰"),
@@ -281,6 +283,7 @@ internal fun StatusBarIconPage(
         val current = state
         if (current != null) {
             StatusBarChoiceDialog(
+                iconRes = R.drawable.ic_battery,
                 title = "电池",
                 options = listOf(
                     BatteryDisplayMode.AlwaysPercent to "一律显示百分比",
@@ -301,6 +304,7 @@ internal fun StatusBarIconPage(
         val current = state
         if (current != null) {
             StatusBarChoiceDialog(
+                iconRes = R.drawable.ic_aod_clock,
                 title = "时间",
                 options = listOf(
                     ClockDisplayMode.Seconds to "显示小时、分钟和秒",
@@ -346,13 +350,10 @@ private fun StatusBarSwitchRow(
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f),
         )
-        // Keep the Switch mounted while the write is in flight. Replacing it
-        // with a spinner and back made the row jump; the toggleable container
-        // already blocks repeat taps during the short write.
-        Switch(
+        SettingSwitch(
             checked = checked,
-            onCheckedChange = null,
-            modifier = Modifier.scale(0.93f),
+            enabled = true,
+            busy = busy,
         )
     }
 }
@@ -404,49 +405,31 @@ private fun StatusBarChoiceRow(
 
 @Composable
 private fun <T> StatusBarChoiceDialog(
+    iconRes: Int,
     title: String,
     options: List<Pair<T, String>>,
     selected: T,
     onDismiss: () -> Unit,
     onSelect: (T) -> Unit,
 ) {
-    AlertDialog(
+    TunerDialog(
+        iconRes = iconRes,
+        title = tr(title),
         onDismissRequest = onDismiss,
-        title = { Text(tr(title)) },
-        text = {
-            Column {
-                options.forEach { (value, label) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = value == selected,
-                                role = Role.RadioButton,
-                                onClick = { onSelect(value) },
-                            )
-                            .padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = value == selected,
-                            onClick = null,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Text(
-                            text = tr(label),
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                fontSize = 15.sp,
-                                lineHeight = 20.sp,
-                            ),
-                        )
-                    }
-                }
+        content = {
+            options.forEach { (value, label) ->
+                TunerDialogChoiceCard(
+                    label = tr(label),
+                    selected = value == selected,
+                    onClick = { onSelect(value) },
+                )
             }
         },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(tr("取消"))
-            }
+        actions = {
+            TunerDialogActionButton(
+                label = tr("取消"),
+                onClick = onDismiss,
+            )
         },
     )
 }

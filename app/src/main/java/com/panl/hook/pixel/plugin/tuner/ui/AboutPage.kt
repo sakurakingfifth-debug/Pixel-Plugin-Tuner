@@ -31,6 +31,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -39,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.colorResource
@@ -55,12 +58,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.panl.hook.pixel.plugin.tuner.R
 import com.panl.hook.pixel.plugin.tuner.data.GitHubProject
+import com.panl.hook.pixel.plugin.tuner.data.RestartProgress
+import com.panl.hook.pixel.plugin.tuner.data.RootDetector
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 internal fun AboutPage(
     snackbarHostState: SnackbarHostState,
     busy: Boolean,
+    restartProgress: RestartProgress?,
     onRestartScopedApps: () -> Unit,
     onOpenSoftwareUpdate: () -> Unit,
     onOpenLanguage: () -> Unit,
@@ -68,6 +76,8 @@ internal fun AboutPage(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showRestartConfirm by remember { mutableStateOf(false) }
+    var rootChecking by remember { mutableStateOf(false) }
+    var rootGranted by remember { mutableStateOf<Boolean?>(null) }
     val currentVersion = remember(context) {
         try {
             context.packageManager
@@ -87,6 +97,18 @@ internal fun AboutPage(
         }
     }
     val githubOpenError = tr("没有可用的浏览器来打开 GitHub。")
+    fun runRootCheck() {
+        if (rootChecking) return
+        rootChecking = true
+        rootGranted = null
+        scope.launch {
+            rootGranted = withContext(Dispatchers.IO) { RootDetector.detect() }
+            rootChecking = false
+        }
+    }
+    LaunchedEffect(Unit) {
+        runRootCheck()
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -128,6 +150,13 @@ internal fun AboutPage(
                 item(key = "about_logo") {
                     AboutHero(currentVersion = currentVersion)
                 }
+                item(key = "about_root") {
+                    RootCheckCard(
+                        rootChecking = rootChecking,
+                        rootGranted = rootGranted,
+                        onClick = { runRootCheck() },
+                    )
+                }
                 item(key = "about_github") {
                     GitHubCard(
                         onClick = {
@@ -154,28 +183,79 @@ internal fun AboutPage(
     }
 
     if (showRestartConfirm) {
-        AlertDialog(
+        TunerDialog(
+            iconRes = R.drawable.ic_restart,
+            title = tr("重启作用域应用？"),
+            message = tr("将重启 LSPosed 作用域中勾选的应用。确定继续吗？"),
             onDismissRequest = { showRestartConfirm = false },
-            title = { Text(tr("重启作用域应用？")) },
-            text = { Text(tr("将重启 LSPosed 作用域中勾选的应用。确定继续吗？")) },
-            confirmButton = {
-                TextButton(
+            actions = {
+                TunerDialogActionButton(
+                    label = tr("确认"),
                     onClick = {
                         showRestartConfirm = false
                         onRestartScopedApps()
                     },
                     enabled = !busy,
-                ) {
-                    Text(tr("确认"))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRestartConfirm = false }) {
-                    Text(tr("取消"))
-                }
+                )
+                TunerDialogActionButton(
+                    label = tr("取消"),
+                    onClick = { showRestartConfirm = false },
+                )
             },
         )
     }
+
+    val progress = restartProgress
+    if (progress != null) {
+        val total = progress.total
+        val current = progress.current
+        val taskFinished = total > 0 && current >= total && progress.packageName == null
+        val progressLabel = when {
+            total <= 0 -> null
+            taskFinished -> null
+            progress.packageName != null -> tr(
+                "正在重启 %s/%s：%s",
+                current.toString(),
+                total.toString(),
+                progress.packageName,
+            )
+            else -> null
+        }
+        TunerDialog(
+            iconRes = R.drawable.ic_restart,
+            title = if (taskFinished) {
+                tr("已请求重启作用域应用。")
+            } else {
+                tr("正在重启作用域应用…")
+            },
+            message = progressLabel,
+            onDismissRequest = {},
+            content = {
+                val indicatorModifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                if (total <= 0) {
+                    LinearProgressIndicator(
+                        modifier = indicatorModifier,
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                        strokeCap = StrokeCap.Round,
+                    )
+                } else {
+                    val fraction = (current.toFloat() / total).coerceIn(0f, 1f)
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = indicatorModifier,
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                        strokeCap = StrokeCap.Round,
+                    )
+                }
+            },
+            actions = {},
+        )
+    }
+
 }
 
 @Composable
@@ -228,6 +308,61 @@ private fun AboutBadge(iconRes: Int, tint: Color, container: Color) {
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
             )
+        }
+    }
+}
+
+@Composable
+private fun RootCheckCard(
+    rootChecking: Boolean,
+    rootGranted: Boolean?,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val status = when {
+        rootChecking -> tr("正在检测 Root…")
+        rootGranted == true -> tr("已获取 Root 权限")
+        rootGranted == false -> tr("未获取 Root 权限")
+        else -> tr("正在检测 Root…")
+    }
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = scheme.surfaceContainerLow,
+            contentColor = scheme.onSurface,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AboutBadge(
+                iconRes = R.drawable.ic_root,
+                tint = scheme.onSecondaryFixedVariant,
+                container = scheme.secondaryFixed,
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tr("Root 检测"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = status,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+            if (rootChecking) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    strokeWidth = 2.dp,
+                )
+            }
         }
     }
 }
@@ -344,29 +479,32 @@ private fun RestartScopedAppsCard(
             contentColor = scheme.onSurface,
         ),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 16.dp),
         ) {
-            AboutBadge(
-                iconRes = R.drawable.ic_restart,
-                tint = scheme.onTertiaryFixedVariant,
-                container = scheme.tertiaryFixed,
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = tr("重启作用域勾选的APP"),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AboutBadge(
+                    iconRes = R.drawable.ic_restart,
+                    tint = scheme.onTertiaryFixedVariant,
+                    container = scheme.tertiaryFixed,
                 )
-            }
-            if (busy) {
-                Spacer(Modifier.width(8.dp))
-                CircularProgressIndicator(
-                    modifier = Modifier.size(22.dp),
-                    strokeWidth = 2.dp,
-                )
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = tr("重启作用域勾选的APP"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (busy) {
+                    Spacer(Modifier.width(8.dp))
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                    )
+                }
             }
         }
     }

@@ -47,6 +47,7 @@ internal enum class RootTab(
 @Composable
 internal fun FloatingDock(
     selected: RootTab,
+    enabled: Boolean = true,
     onSelect: (RootTab) -> Unit,
     onSearch: () -> Unit,
     modifier: Modifier = Modifier,
@@ -77,6 +78,7 @@ internal fun FloatingDock(
                     DockTab(
                         tab = tab,
                         selected = tab == selected,
+                        enabled = enabled,
                         onClick = { onSelect(tab) },
                     )
                 }
@@ -85,6 +87,7 @@ internal fun FloatingDock(
         Spacer(Modifier.width(10.dp))
         Surface(
             onClick = onSearch,
+            enabled = enabled,
             shape = CircleShape,
             color = scheme.surfaceContainerHigh.copy(alpha = 0.96f),
             contentColor = scheme.onSurfaceVariant,
@@ -108,6 +111,7 @@ internal fun FloatingDock(
 private fun DockTab(
     tab: RootTab,
     selected: Boolean,
+    enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -121,6 +125,7 @@ private fun DockTab(
     )
     Surface(
         onClick = onClick,
+        enabled = enabled,
         shape = CircleShape,
         color = container,
         contentColor = content,

@@ -12,8 +12,8 @@ android {
         applicationId = "com.panl.hook.pixel.plugin.tuner"
         minSdk = 36
         targetSdk = 37
-    versionCode = 21
-    versionName = "1.6.3"
+    versionCode = 76
+    versionName = "1.10.18"
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -57,6 +57,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("com.airbnb.android:lottie-compose:6.7.1")
+    implementation("com.caverock:androidsvg-aar:1.4")
 
     compileOnly("de.robv.android.xposed:api:82")
 }

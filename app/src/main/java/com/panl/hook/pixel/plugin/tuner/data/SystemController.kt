@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.provider.Settings
 import com.panl.hook.pixel.plugin.tuner.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.CountDownLatch
@@ -23,6 +24,12 @@ data class ShellResult(
     val ok: Boolean,
     val exitCode: Int,
     val output: String,
+)
+
+data class RestartProgress(
+    val current: Int,
+    val total: Int,
+    val packageName: String?,
 )
 
 /**
@@ -114,26 +121,43 @@ object SystemController {
         }
     }
 
-    suspend fun restartScopedApps(context: Context): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun restartScopedApps(
+        context: Context,
+        onProgress: suspend (RestartProgress) -> Unit = {},
+    ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val packages = readLsposedScope(context)
             if (packages.isEmpty()) error("没有找到可重启的 LSPosed 作用域应用")
+            val ordered = packages.sortedBy { if (it == "com.android.systemui") 1 else 0 }
+            val total = ordered.size
             val failed = mutableListOf<String>()
+            onProgress(RestartProgress(current = 0, total = total, packageName = null))
             // Restart SystemUI last so the other scoped apps are stopped
             // before the status/navigation bars briefly disappear.
-            for (pkg in packages.sortedBy { if (it == "com.android.systemui") 1 else 0 }) {
+            ordered.forEachIndexed { index, pkg ->
+                onProgress(
+                    RestartProgress(
+                        current = index + 1,
+                        total = total,
+                        packageName = pkg,
+                    ),
+                )
+                // Leave each step readable while the native restart runs.
+                delay(700)
                 val pid = RootShell.exec("pidof $pkg")
-                if (!pid.ok || pid.output.isBlank()) continue
-                val command = if (pkg == "com.android.systemui") {
-                    "killall $pkg"
-                } else {
-                    "am force-stop $pkg"
-                }
-                val result = RootShell.exec(command)
-                if (!result.ok) {
-                    failed += "$pkg: ${result.output.ifBlank { "退出码 ${result.exitCode}" }}"
+                if (pid.ok && pid.output.isNotBlank()) {
+                    val command = if (pkg == "com.android.systemui") {
+                        "killall $pkg"
+                    } else {
+                        "am force-stop $pkg"
+                    }
+                    val result = RootShell.exec(command)
+                    if (!result.ok) {
+                        failed += "$pkg: ${result.output.ifBlank { "退出码 ${result.exitCode}" }}"
+                    }
                 }
             }
+            onProgress(RestartProgress(current = total, total = total, packageName = null))
             if (failed.isNotEmpty()) error("部分应用重启失败：${failed.joinToString("; ")}")
         }
     }

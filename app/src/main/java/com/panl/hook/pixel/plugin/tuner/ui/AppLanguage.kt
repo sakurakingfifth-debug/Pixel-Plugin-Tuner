@@ -28,6 +28,8 @@ object AppLanguages {
         AppLanguageOption("zh-Hant-HK", "繁體中文（香港）"),
         AppLanguageOption("zh-Hans-HK", "简体中文（香港）"),
         AppLanguageOption("zh-CN", "简体中文（中国）"),
+        AppLanguageOption("yue-Hans", "粤语（简体）"),
+        AppLanguageOption("yue-Hant", "粤语（繁体）"),
         AppLanguageOption("en-HK", "English (Hong Kong)"),
         AppLanguageOption("en-US", "English (United States)"),
     )
@@ -37,6 +39,8 @@ object AppLanguages {
         AppLanguageOption("zh-Hans", "简体中文"),
         AppLanguageOption("ja", "日本語"),
         AppLanguageOption("zh-CN", "中文（中国）"),
+        AppLanguageOption("yue-Hans", "粤语（简体）"),
+        AppLanguageOption("yue-Hant", "粤语（繁体）"),
         AppLanguageOption("af", "Afrikaans"),
         AppLanguageOption("az-Latn", "Azərbaycan (latın)"),
         AppLanguageOption("bs-Latn", "Bosanski (latinica)"),
@@ -123,7 +127,9 @@ data class EffectiveLanguage(
     val code: String,
     val translations: Map<String, String>? = null,
 ) {
-    val isChinese: Boolean get() = code.startsWith("zh", ignoreCase = true)
+    val isChinese: Boolean
+        get() = code.startsWith("zh", ignoreCase = true) ||
+            code.startsWith("yue", ignoreCase = true)
     val isSimplifiedChinese: Boolean
         get() = code == "zh-Hans" || code == "zh-CN" || code == "zh-Hans-HK"
 }
@@ -184,6 +190,13 @@ private fun resolveSystemLanguageCode(locale: Locale): String {
         val traditional = script.equals("Hant", ignoreCase = true) ||
             (script.isEmpty() && (country == "TW" || country == "HK" || country == "MO"))
         return if (traditional) "zh-Hant" else "zh-Hans"
+    }
+    if (language == "yue") {
+        val script = locale.script
+        val country = locale.country.uppercase(Locale.ROOT)
+        val traditional = script.equals("Hant", ignoreCase = true) ||
+            (script.isEmpty() && (country == "HK" || country == "MO"))
+        return if (traditional) "yue-Hant" else "yue-Hans"
     }
     if (language == "sr") {
         return if (locale.script.equals("Latn", ignoreCase = true)) "sr-Latn" else "sr-Cyrl"
@@ -425,4 +438,62 @@ private val EnglishTexts: Map<String, String> = mapOf(
     "所有语言" to "All languages",
     "搜索语言" to "Search languages",
     "未找到语言" to "No languages found",
+    "Root 检测" to "Root check",
+    "正在检测 Root…" to "Checking root…",
+    "已获取 Root 权限" to "Root access granted",
+    "未获取 Root 权限" to "Root access not granted",
+    "重新检测" to "Check again",
+    "关闭" to "Close",
+    "正在重启作用域应用…" to "Restarting scoped apps…",
+    "正在重启 %s/%s：%s" to "Restarting %s/%s: %s",
+    "漫游" to "Roaming",
+    "提高息屏亮度" to "Boost AOD brightness",
+    "开启后会提高常驻息屏显示的最低亮度" to "Raises the minimum brightness of Always-on display when enabled",
+    "息屏亮度" to "AOD brightness",
+    "亮度" to "Brightness",
+    "锁屏壁纸模糊" to "Lockscreen wallpaper blur",
+    "关闭后，熄屏显示中的锁屏壁纸将不再模糊" to "Turn off to keep the lockscreen wallpaper sharp in Always-on display",
+    "指纹" to "Fingerprint",
+    "指纹识别界面选项" to "Fingerprint recognition screen options",
+    "指纹白色背景" to "Fingerprint white background",
+    "关闭后，指纹识别时不再显示白色背景" to "Turn off to hide the white background while scanning your fingerprint",
+    "自定义指纹样式" to "Custom fingerprint style",
+    "支持单个汉字、英文字母、emoji，以及任意尺寸的 SVG / PNG / WebP 图片" to "Supports a single Chinese character, English letter, or emoji, and SVG / PNG / WebP images of any size",
+    "样式大小" to "Style size",
+    "自定义大小" to "Custom size",
+    "自定义指纹大小" to "Custom fingerprint size",
+    "请输入 10 到 400 之间的整数（px）" to "Enter a whole number from 10 to 400 (px)",
+    "大小（px）" to "Size (px)",
+    "当前：系统默认" to "Current: System default",
+    "当前：文字 %s" to "Current: %s",
+    "当前：自定义图片" to "Current: Custom image",
+    "文字 / Emoji" to "Text / Emoji",
+    "载入图片" to "Load image",
+    "恢复默认" to "Restore default",
+    "自定义指纹文字" to "Custom fingerprint text",
+    "请输入单个汉字、英文字母或 emoji" to "Enter a single Chinese character, English letter, or emoji",
+    "指纹文字" to "Fingerprint text",
+    "应用" to "Apply",
+    "仅支持 SVG、PNG、WebP 图片" to "Only SVG, PNG, and WebP images are supported",
+    "图片载入失败" to "Could not load image",
+    "图片过大" to "Image is too large",
+    "气泡" to "Bubbles",
+    "添加已安装应用，点击图标以气泡方式打开" to "Add installed apps and tap an icon to open it as a bubble",
+    "应用气泡" to "App bubbles",
+    "点击应用图标，以气泡形式打开。" to "Tap an app icon to open it as a bubble.",
+    "还没有添加应用，点击加号选择应用。" to "No apps added yet. Tap the plus button to choose apps.",
+    "添加应用" to "Add app",
+    "管理应用" to "Manage apps",
+    "选择应用" to "Choose apps",
+    "勾选要在气泡页面显示的应用" to "Select the apps to show on the Bubbles page",
+    "搜索应用" to "Search apps",
+    "未找到应用" to "No apps found",
+    "完成" to "Done",
+    "气泡打开失败" to "Could not open the app in a bubble",
+    "侧滑返回呼出添加面板" to "Swipe back to open app panel",
+    "用侧面返回手势并按住设定时间后松手，打开气泡添加应用的面板。" to "Swipe back from the edge, hold for the set time, then release to open the bubble app panel.",
+    "侧滑时间" to "Swipe-back hold time",
+    "%s 秒" to "%s sec",
+    "不用松手即可呼出" to "Open without releasing",
+    "开启后，侧滑并按住到设定时间会立即打开面板。" to "When on, hold the side-back gesture for the set time to open the panel immediately.",
 )
