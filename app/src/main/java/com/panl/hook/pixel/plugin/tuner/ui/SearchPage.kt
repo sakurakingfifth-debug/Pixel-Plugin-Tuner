@@ -114,12 +114,12 @@ internal fun SearchPage(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = "返回",
+                            contentDescription = tr("返回"),
                         )
                     }
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        text = "搜索",
+                        text = tr("搜索"),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -131,7 +131,7 @@ internal fun SearchPage(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 4.dp)
                         .focusRequester(focusRequester),
-                    placeholder = { Text("搜索功能、设置和关于信息") },
+                    placeholder = { Text(tr("搜索功能、设置和关于信息")) },
                     leadingIcon = {
                         Icon(
                             painter = painterResource(R.drawable.ic_search),
@@ -143,7 +143,7 @@ internal fun SearchPage(
                             IconButton(onClick = { onQueryChange("") }) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_close),
-                                    contentDescription = "清除搜索",
+                                    contentDescription = tr("清除搜索"),
                                 )
                             }
                         }
@@ -187,7 +187,7 @@ internal fun SearchPage(
                 if (normalizedQuery.isEmpty()) {
                     item(key = "search_hint") {
                         Text(
-                            text = "全部功能 · 输入关键词可过滤",
+                            text = tr("全部功能 · 输入关键词可过滤"),
                             style = MaterialTheme.typography.titleSmall,
                             color = scheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
@@ -197,7 +197,7 @@ internal fun SearchPage(
                 if (visibleResults.isEmpty()) {
                     item(key = "search_empty") {
                         Text(
-                            text = "没有找到与“$query”匹配的功能",
+                            text = tr("没有找到与“%s”匹配的功能", query),
                             style = MaterialTheme.typography.bodyLarge,
                             color = scheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 24.dp),
@@ -250,13 +250,13 @@ private fun SearchResultRow(result: SearchResult) {
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = result.title,
+                    text = tr(result.title),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = result.description,
+                    text = tr(result.description),
                     style = MaterialTheme.typography.bodyMedium,
                     color = scheme.onSurfaceVariant,
                 )

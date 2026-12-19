@@ -71,6 +71,7 @@ object GitHubProject {
                     UpdateCheckResult.UpToDate(
                         latestVersion = latestVersion,
                         currentVersion = currentVersion,
+                        releaseNotes = json.optString("body").trim(),
                     )
                 }
             } catch (error: IOException) {
@@ -96,6 +97,7 @@ sealed interface UpdateCheckResult {
     data class UpToDate(
         val latestVersion: String,
         val currentVersion: String,
+        val releaseNotes: String,
     ) : UpdateCheckResult
 
     data class NoRelease(val currentVersion: String) : UpdateCheckResult

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -32,6 +33,7 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,6 +63,7 @@ internal fun SoftwareUpdatePage(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
+    val language = LocalAppLanguage.current
     val currentVersion = remember(context) {
         try {
             context.packageManager
@@ -88,25 +91,27 @@ internal fun SoftwareUpdatePage(
         check()
     }
 
+    val downloadOpenError = tr("没有可用的浏览器来打开下载页面。")
+
     fun openDownload(target: UpdateCheckResult.Available) {
         val url = target.downloadUrl ?: target.releaseUrl
         try {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: ActivityNotFoundException) {
-            scope.launch { snackbarHostState.showSnackbar("没有可用的浏览器来打开下载页面。") }
+            scope.launch { snackbarHostState.showSnackbar(downloadOpenError) }
         } catch (_: Throwable) {
-            scope.launch { snackbarHostState.showSnackbar("没有可用的浏览器来打开下载页面。") }
+            scope.launch { snackbarHostState.showSnackbar(downloadOpenError) }
         }
     }
 
     val available = result as? UpdateCheckResult.Available
     val title = when {
-        checking && result == null -> "正在检查更新"
-        result == null -> "软件更新"
-        result is UpdateCheckResult.UpToDate -> "软件已是最新版本"
-        result is UpdateCheckResult.Available -> "发现新版本"
-        result is UpdateCheckResult.NoRelease -> "尚未发布新版本"
-        else -> "检查更新失败"
+        checking && result == null -> tr("正在检查更新")
+        result == null -> tr("软件更新")
+        result is UpdateCheckResult.UpToDate -> tr("软件已是最新版本")
+        result is UpdateCheckResult.Available -> tr("发现新版本")
+        result is UpdateCheckResult.NoRelease -> tr("尚未发布新版本")
+        else -> tr("检查更新失败")
     }
     val latestVersion = when (val checked = result) {
         is UpdateCheckResult.UpToDate -> "v${checked.latestVersion}"
@@ -115,14 +120,27 @@ internal fun SoftwareUpdatePage(
     }
     val checkedTime = lastChecked?.format(DateTimeFormatter.ofPattern("HH:mm"))
     val subtitle = when {
-        checkedTime != null -> "上次检查更新的时间：$checkedTime"
-        checking -> "正在检查更新…"
-        else -> "尚未检查更新"
+        checkedTime != null -> tr("上次检查更新的时间：%s", checkedTime)
+        checking -> tr("正在检查更新…")
+        else -> tr("尚未检查更新")
     }
     val buttonLabel = when {
-        checking -> "正在检查…"
-        available != null -> if (available.downloadUrl != null) "下载 APK" else "查看发布页"
-        else -> "检查更新"
+        checking -> tr("正在检查…")
+        available != null -> if (available.downloadUrl != null) tr("下载 APK") else tr("查看发布页")
+        else -> tr("检查更新")
+    }
+    val rawReleaseNotes = when (val checked = result) {
+        is UpdateCheckResult.UpToDate -> checked.releaseNotes
+        is UpdateCheckResult.Available -> checked.releaseNotes
+        else -> ""
+    }
+    val releaseNotes = formatReleaseNotes(rawReleaseNotes, language)
+    val notesText = if (releaseNotes.isNotBlank()) {
+        releaseNotes
+    } else if (checking && result == null) {
+        tr("正在获取更新日志…")
+    } else {
+        tr("暂无更新日志")
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -144,7 +162,7 @@ internal fun SoftwareUpdatePage(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_arrow_back),
-                        contentDescription = "返回",
+                        contentDescription = tr("返回"),
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -184,13 +202,13 @@ internal fun SoftwareUpdatePage(
                 )
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    text = "当前版本：$currentVersion",
+                    text = tr("当前版本：%s", currentVersion),
                     style = MaterialTheme.typography.bodyLarge,
                     color = scheme.onSurface,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "最新版本：$latestVersion",
+                    text = tr("最新版本：%s", latestVersion),
                     style = MaterialTheme.typography.bodyLarge,
                     color = scheme.onSurface,
                 )
@@ -198,9 +216,34 @@ internal fun SoftwareUpdatePage(
                 if (failure != null) {
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = failure.message,
+                        text = localizeDataMessage(language, failure.message),
                         style = MaterialTheme.typography.bodyMedium,
                         color = scheme.error,
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                Text(
+                    text = tr("最新版本日志"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = scheme.onSurface,
+                )
+                Spacer(Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = scheme.surfaceContainerLow,
+                    contentColor = scheme.onSurface,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = notesText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (releaseNotes.isNotBlank()) {
+                            scheme.onSurface
+                        } else {
+                            scheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                     )
                 }
                 Spacer(Modifier.height(14.dp))
@@ -248,5 +291,42 @@ internal fun SoftwareUpdatePage(
                 .navigationBarsPadding()
                 .padding(bottom = 96.dp),
         )
+    }
+}
+
+private fun formatReleaseNotes(
+    raw: String,
+    language: EffectiveLanguage,
+): String {
+    val selected = selectLocalizedReleaseNotes(raw, language)
+    return selected.lines().map { line ->
+        val trimmed = line.trim()
+        when {
+            trimmed.startsWith("- ") || trimmed.startsWith("* ") -> "• " + trimmed.drop(2)
+            trimmed.startsWith("### ") -> trimmed.removePrefix("### ").trim()
+            trimmed.startsWith("## ") -> trimmed.removePrefix("## ").trim()
+            trimmed.startsWith("# ") -> trimmed.removePrefix("# ").trim()
+            else -> trimmed
+        }
+    }.joinToString("\n").trim()
+}
+
+private fun selectLocalizedReleaseNotes(
+    raw: String,
+    language: EffectiveLanguage,
+): String {
+    val zhMarker = "<!-- zh -->"
+    val enMarker = "<!-- en -->"
+    val zhIndex = raw.indexOf(zhMarker)
+    val enIndex = raw.indexOf(enMarker)
+    if (zhIndex < 0 || enIndex < 0) return raw
+    return if (language == EffectiveLanguage.English) {
+        val start = enIndex + enMarker.length
+        val end = raw.indexOf(zhMarker, start).let { if (it < 0) raw.length else it }
+        raw.substring(start, end).trim()
+    } else {
+        val start = zhIndex + zhMarker.length
+        val end = raw.indexOf(enMarker, start).let { if (it < 0) raw.length else it }
+        raw.substring(start, end).trim()
     }
 }

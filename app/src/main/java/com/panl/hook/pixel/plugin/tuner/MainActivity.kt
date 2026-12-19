@@ -8,6 +8,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
+import com.panl.hook.pixel.plugin.tuner.ui.AppLanguageProvider
 import com.panl.hook.pixel.plugin.tuner.ui.DualDashboard
 import com.panl.hook.pixel.plugin.tuner.ui.DualQuickPanelTheme
 
@@ -38,8 +39,10 @@ class MainActivity : ComponentActivity() {
         LauncherIconSync.sync(applicationContext)
 
         setContent {
-            DualQuickPanelTheme {
-                DualDashboard(refreshKey = resumeKey.value)
+            AppLanguageProvider {
+                DualQuickPanelTheme {
+                    DualDashboard(refreshKey = resumeKey.value)
+                }
             }
         }
     }

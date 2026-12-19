@@ -96,6 +96,7 @@ private enum class AppPage {
     About,
     Search,
     Update,
+    Language,
     SystemUi,
     Aod,
     StatusBarIcons,
@@ -107,6 +108,7 @@ private fun appPageFromKey(key: String): AppPage = when (key) {
     "about" -> AppPage.About
     "search" -> AppPage.Search
     "update" -> AppPage.Update
+    "language" -> AppPage.Language
     "status_bar_icons" -> AppPage.StatusBarIcons
     else -> AppPage.Home
 }
@@ -118,6 +120,7 @@ private fun isRootPage(page: AppPage): Boolean =
 fun DualDashboard(refreshKey: Int = 0) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val language = LocalAppLanguage.current
     val snackbarHostState = remember { SnackbarHostState() }
     var ui by remember { mutableStateOf(DashboardUiState()) }
     var pageKey by rememberSaveable { mutableStateOf("home") }
@@ -129,6 +132,7 @@ fun DualDashboard(refreshKey: Int = 0) {
     val backTargetKey = when (currentPage) {
         AppPage.About -> "home"
         AppPage.Update -> "about"
+        AppPage.Language -> "about"
         AppPage.Search -> searchOriginKey
         else -> "home"
     }
@@ -142,6 +146,9 @@ fun DualDashboard(refreshKey: Int = 0) {
             snackbarHostState.showSnackbar(message)
         }
     }
+
+    fun msg(template: String, vararg args: Any?): String =
+        translate(language, template, *args)
 
     fun refresh() {
         if (ui.busy) return
@@ -181,12 +188,12 @@ fun DualDashboard(refreshKey: Int = 0) {
             val result = SystemController.setDualShade(context, enable)
             if (result.isSuccess) {
                 ui = ui.copy(busy = false, dualEnabled = enable)
-                showMessage(if (enable) "已开启双面板。" else "已关闭双面板。")
+                showMessage(msg(if (enable) "已开启双面板。" else "已关闭双面板。"))
                 refresh()
             } else {
                 ui = ui.copy(busy = false)
                 val reason = result.exceptionOrNull()?.message ?: "未知错误"
-                showMessage("操作失败：$reason")
+                showMessage(msg("操作失败：%s", localizeDataMessage(language, reason)))
             }
         }
     }
@@ -198,12 +205,12 @@ fun DualDashboard(refreshKey: Int = 0) {
             val result = SystemController.setTransparentShadePanel(context, enable)
             if (result.isSuccess) {
                 ui = ui.copy(busy = false, transparentShadePanel = enable)
-                showMessage(if (enable) "已移除面板背景。" else "已恢复面板背景。")
+                showMessage(msg(if (enable) "已移除面板背景。" else "已恢复面板背景。"))
                 refresh()
             } else {
                 ui = ui.copy(busy = false)
                 val reason = result.exceptionOrNull()?.message ?: "未知错误"
-                showMessage("操作失败：$reason")
+                showMessage(msg("操作失败：%s", localizeDataMessage(language, reason)))
             }
         }
     }
@@ -215,12 +222,12 @@ fun DualDashboard(refreshKey: Int = 0) {
             val result = SystemController.setAodEnabled(context, enable)
             if (result.isSuccess) {
                 ui = ui.copy(busy = false, aodEnabled = enable)
-                showMessage(if (enable) "已开启熄屏显示。" else "已关闭熄屏显示。")
+                showMessage(msg(if (enable) "已开启熄屏显示。" else "已关闭熄屏显示。"))
                 refresh()
             } else {
                 ui = ui.copy(busy = false)
                 val reason = result.exceptionOrNull()?.message ?: "未知错误"
-                showMessage("操作失败：$reason")
+                showMessage(msg("操作失败：%s", localizeDataMessage(language, reason)))
             }
         }
     }
@@ -232,12 +239,12 @@ fun DualDashboard(refreshKey: Int = 0) {
             val result = SystemController.setAodWallpaperEnabled(context, enable)
             if (result.isSuccess) {
                 ui = ui.copy(busy = false, aodWallpaperEnabled = enable)
-                showMessage(if (enable) "已开启锁屏壁纸显示。" else "已关闭锁屏壁纸显示。")
+                showMessage(msg(if (enable) "已开启锁屏壁纸显示。" else "已关闭锁屏壁纸显示。"))
                 refresh()
             } else {
                 ui = ui.copy(busy = false)
                 val reason = result.exceptionOrNull()?.message ?: "未知错误"
-                showMessage("操作失败：$reason")
+                showMessage(msg("操作失败：%s", localizeDataMessage(language, reason)))
             }
         }
     }
@@ -249,12 +256,12 @@ fun DualDashboard(refreshKey: Int = 0) {
             val result = SystemController.restartScopedApps(context)
             ui = ui.copy(busy = false)
             if (result.isSuccess) {
-                showMessage("已请求重启作用域应用。")
+                showMessage(msg("已请求重启作用域应用。"))
                 delay(3_000)
                 refresh()
             } else {
                 val reason = result.exceptionOrNull()?.message ?: "未知错误"
-                showMessage("重启失败：$reason")
+                showMessage(msg("重启失败：%s", localizeDataMessage(language, reason)))
             }
         }
     }
@@ -374,6 +381,14 @@ fun DualDashboard(refreshKey: Int = 0) {
             tone = FeatureTone.Primary,
         ) { searchQuery = ""; pageKey = "about" },
         SearchResult(
+            id = "search_language",
+            title = "语言",
+            description = "选择应用显示语言",
+            keywords = "语言 language english 中文 跟随系统",
+            iconRes = R.drawable.ic_language,
+            tone = FeatureTone.Primary,
+        ) { searchQuery = ""; pageKey = "language" },
+        SearchResult(
             id = "search_github",
             title = "GitHub 地址",
             description = "查看源码、发布版本与项目更新。",
@@ -443,6 +458,7 @@ fun DualDashboard(refreshKey: Int = 0) {
                     busy = ui.busy,
                     onRestartScopedApps = ::restartScopedApps,
                     onOpenSoftwareUpdate = { pageKey = "update" },
+                    onOpenLanguage = { pageKey = "language" },
                 )
                 AppPage.Search -> SearchPage(
                     query = searchQuery,
@@ -456,6 +472,9 @@ fun DualDashboard(refreshKey: Int = 0) {
                 )
                 AppPage.Update -> SoftwareUpdatePage(
                     snackbarHostState = snackbarHostState,
+                    onBack = { pageKey = "about" },
+                )
+                AppPage.Language -> LanguagePage(
                     onBack = { pageKey = "about" },
                 )
                 AppPage.SystemUi -> FeaturePage(
@@ -601,13 +620,13 @@ internal fun PageHeader(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_arrow_back),
-                        contentDescription = "返回",
+                        contentDescription = tr("返回"),
                     )
                 }
                 Spacer(Modifier.width(12.dp))
             }
             Text(
-                text = title,
+                text = tr(title),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -699,12 +718,12 @@ private fun HookOfflineNotice() {
             Spacer(Modifier.width(10.dp))
             Column {
                 Text(
-                    text = "控制中心 Hook 未生效",
+                    text = tr("控制中心 Hook 未生效"),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = "请在 LSPosed 中启用本模块并重启控制中心。",
+                    text = tr("请在 LSPosed 中启用本模块并重启控制中心。"),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -756,13 +775,13 @@ private fun ToggleFeatureRow(entry: FeatureEntry.Toggle) {
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = entry.title,
+                text = tr(entry.title),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = entry.description,
+                text = tr(entry.description),
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
             )
@@ -801,13 +820,13 @@ private fun ActionFeatureRow(entry: FeatureEntry.Action) {
         Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = entry.title,
+                text = tr(entry.title),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = entry.description,
+                text = tr(entry.description),
                 style = MaterialTheme.typography.bodyMedium,
                 color = scheme.onSurfaceVariant,
             )

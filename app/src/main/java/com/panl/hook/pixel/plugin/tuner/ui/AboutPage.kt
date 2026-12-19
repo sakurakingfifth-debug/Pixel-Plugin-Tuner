@@ -58,6 +58,7 @@ internal fun AboutPage(
     busy: Boolean,
     onRestartScopedApps: () -> Unit,
     onOpenSoftwareUpdate: () -> Unit,
+    onOpenLanguage: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -79,6 +80,7 @@ internal fun AboutPage(
             scope.launch { snackbarHostState.showSnackbar(failureMessage) }
         }
     }
+    val githubOpenError = tr("没有可用的浏览器来打开 GitHub。")
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
@@ -123,9 +125,12 @@ internal fun AboutPage(
                 item(key = "about_github") {
                     GitHubCard(
                         onClick = {
-                            openUrl(GitHubProject.REPOSITORY_URL, "没有可用的浏览器来打开 GitHub。")
+                            openUrl(GitHubProject.REPOSITORY_URL, githubOpenError)
                         },
                     )
+                }
+                item(key = "about_language") {
+                    LanguageCard(onClick = onOpenLanguage)
                 }
                 item(key = "about_update") {
                     SoftwareUpdateCard(
@@ -160,7 +165,7 @@ private fun AboutHero(currentVersion: String) {
         ) {
             Image(
                 painter = painterResource(R.drawable.ic_launcher_foreground),
-                contentDescription = "Pixel Plugin Tuner 桌面图标",
+                contentDescription = tr("Pixel Plugin Tuner 桌面图标"),
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -172,7 +177,7 @@ private fun AboutHero(currentVersion: String) {
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "版本 $currentVersion",
+            text = tr("版本 %s", currentVersion),
             style = MaterialTheme.typography.bodyMedium,
             color = scheme.onSurfaceVariant,
         )
@@ -252,7 +257,39 @@ private fun SoftwareUpdateCard(onClick: () -> Unit) {
             )
             Spacer(Modifier.width(14.dp))
             Text(
-                text = "软件更新",
+                text = tr("软件更新"),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LanguageCard(onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = scheme.surfaceContainerLow,
+            contentColor = scheme.onSurface,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AboutBadge(
+                iconRes = R.drawable.ic_language,
+                tint = scheme.onPrimaryFixedVariant,
+                container = scheme.primaryFixed,
+            )
+            Spacer(Modifier.width(14.dp))
+            Text(
+                text = tr("语言"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
@@ -289,7 +326,7 @@ private fun RestartScopedAppsCard(
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "重启作用域勾选的APP",
+                    text = tr("重启作用域勾选的APP"),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                 )

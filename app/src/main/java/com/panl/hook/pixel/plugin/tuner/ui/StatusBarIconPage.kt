@@ -89,6 +89,7 @@ internal fun StatusBarIconPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val language = LocalAppLanguage.current
     var state by remember { mutableStateOf<StatusBarIconState?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var busyKey by remember { mutableStateOf<String?>(null) }
@@ -98,7 +99,14 @@ internal fun StatusBarIconPage(
     fun showError(error: Throwable) {
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarHostState.showSnackbar(error.message ?: "操作失败")
+            val message = error.message
+            snackbarHostState.showSnackbar(
+                if (message == null) {
+                    translate(language, "操作失败")
+                } else {
+                    localizeDataMessage(language, message)
+                },
+            )
         }
     }
 
@@ -110,7 +118,7 @@ internal fun StatusBarIconPage(
             state = it
             loadError = null
         }.onFailure {
-            loadError = it.message ?: "无法读取状态栏设置"
+            loadError = it.message ?: ""
         }
     }
 
@@ -192,12 +200,16 @@ internal fun StatusBarIconPage(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
-                        text = "无法读取状态栏设置：$loadError",
+                        text = if (loadError.isNullOrBlank()) {
+                            tr("无法读取状态栏设置")
+                        } else {
+                            tr("无法读取状态栏设置：%s", localizeDataMessage(language, loadError.orEmpty()))
+                        },
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.error,
                     )
                     TextButton(onClick = { reload() }) {
-                        Text("重试")
+                        Text(tr("重试"))
                     }
                 }
                 state == null -> Box(
@@ -326,7 +338,7 @@ private fun StatusBarSwitchRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = title,
+            text = tr(title),
             style = MaterialTheme.typography.titleLarge.copy(
                 fontSize = 18.sp,
                 lineHeight = 24.sp,
@@ -365,7 +377,7 @@ private fun StatusBarChoiceRow(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = title,
+                text = tr(title),
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontSize = 18.sp,
                     lineHeight = 24.sp,
@@ -373,7 +385,7 @@ private fun StatusBarChoiceRow(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = subtitle,
+                text = tr(subtitle),
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 15.sp,
                     lineHeight = 20.sp,
@@ -400,7 +412,7 @@ private fun <T> StatusBarChoiceDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
+        title = { Text(tr(title)) },
         text = {
             Column {
                 options.forEach { (value, label) ->
@@ -421,7 +433,7 @@ private fun <T> StatusBarChoiceDialog(
                         )
                         Spacer(Modifier.width(12.dp))
                         Text(
-                            text = label,
+                            text = tr(label),
                             style = MaterialTheme.typography.bodyLarge.copy(
                                 fontSize = 15.sp,
                                 lineHeight = 20.sp,
@@ -433,7 +445,7 @@ private fun <T> StatusBarChoiceDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("取消")
+                Text(tr("取消"))
             }
         },
     )
