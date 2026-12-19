@@ -1,2 +1,2 @@
-sha256  7741d7107e1fe10f77bd46d6c40181426da4834e034f1170d5904d163b0ee17f  Pixel-Plugin-Tuner-v1.6.0.apk
-sha256  d1d77b8e54e4718f85e300f219de50c9e00fa7956f43adab30270bc7392ec31a  Pixel-Plugin-Tuner-v1.6.0-source.zip
+sha256  2de6f62dfbfde1ea5091d1823474e98c4212d13dec73c17e96ed0c5b53475345  Pixel-Plugin-Tuner-v1.6.1.apk
+sha256  0c6f628dacb2b7ad0c81bc70ab33c30db5d54065667da4a27559eb90b1692ab0  Pixel-Plugin-Tuner-v1.6.1-source.zip

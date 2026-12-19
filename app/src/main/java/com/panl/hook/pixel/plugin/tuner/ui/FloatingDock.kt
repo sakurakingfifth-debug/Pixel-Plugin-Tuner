@@ -96,7 +96,7 @@ internal fun FloatingDock(
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     painter = painterResource(R.drawable.ic_search),
-                    contentDescription = "搜索",
+                    contentDescription = tr("搜索"),
                     modifier = Modifier.size(28.dp),
                 )
             }
@@ -137,7 +137,7 @@ private fun DockTab(
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = tab.label,
+                text = tr(tab.label),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                 maxLines = 1,

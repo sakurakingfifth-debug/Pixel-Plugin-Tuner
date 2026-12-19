@@ -105,7 +105,7 @@ internal fun AodPage(
             ) {
                 item(key = "aod_intro") {
                     Text(
-                        text = "在屏幕处于关闭状态时显示时间、日期等信息",
+                        text = tr("在屏幕处于关闭状态时显示时间、日期等信息"),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontSize = 15.sp,
                             lineHeight = 20.sp,
@@ -152,7 +152,7 @@ internal fun AodPage(
                 if (supportsAodWallpaper) {
                     item(key = "aod_wallpaper_title") {
                         Text(
-                            text = "壁纸选项",
+                            text = tr("壁纸选项"),
                             style = MaterialTheme.typography.titleMedium.copy(
                                 fontSize = 15.sp,
                                 lineHeight = 20.sp,
@@ -215,7 +215,7 @@ private fun AodSwitchCard(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = title,
+                    text = tr(title),
                     style = MaterialTheme.typography.titleLarge.copy(
                         fontSize = 19.sp,
                         lineHeight = 25.sp,
@@ -224,7 +224,7 @@ private fun AodSwitchCard(
                 )
                 Spacer(Modifier.height(1.dp))
                 Text(
-                    text = description,
+                    text = tr(description),
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
