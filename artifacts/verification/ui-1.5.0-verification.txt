@@ -1,0 +1,43 @@
+Pixel Plugin Tuner 1.5.0 — Monet launcher icon + scoped-app restart
+
+Device: Google Pixel 9 Pro XL (komodo), Android 17 / API 37, 2026-12-19.
+Build: clean :app:clean :app:assembleDebug, versionCode=17, versionName=1.5.0.
+
+1) Monet themed launcher icon
+   - Added drawable/ic_launcher_monochrome.xml (same Designtools glyph geometry as
+     the foreground, on the 108dp adaptive canvas, with 40% alpha detail paths).
+   - Added <monochrome> to ic_launcher, ic_launcher_round, ic_launcher_light and
+     ic_launcher_dark, so both launcher aliases supply a themed layer.
+   - Verified APK with aapt2: both light and dark adaptive-icon XMLs contain
+     background, foreground and monochrome entries.
+   - Enabled Settings.Secure themed_icons=1, restarted Pixel Launcher and captured
+     the home screen. Pixel Plugin Tuner icon was tinted in wallpaper material
+     colors (pink circle / maroon glyph), unlike the fixed white+gray icon.
+   - Restored themed_icons to its previous unset state after the test.
+   - Proof screenshots: artifacts/screenshots/v141-home-monet.png and
+     v141-icon-monet.png.
+
+2) Restart scoped apps moved into About
+   - Home now shows only 系统界面 and 息屏 cards; uiautomator text list confirms
+     the old 重启系统界面 card is gone.
+   - About now has a third card below 更新检测:
+       title: 重启作用域勾选的APP
+       description: 重启 LSPosed 作用域中勾选的应用。
+   - Implementation reads LSPosed modules_config.db via root copy into app cache,
+     queries scope for the module/user, filters installed non-system packages,
+     falls back to res/xml xposedscope array if the DB is unavailable. For each
+     running scope package: killall for com.android.systemui, am force-stop for
+     the rest; SystemUI is restarted last.
+   - Successful run: SystemUI PID 19011 -> 31577 and Settings PID 15665 -> 31725;
+     Pixel Plugin Tuner remained the focused activity after both restarts.
+   - Screenshots: artifacts/screenshots/v150-home.png and v150-about.png.
+
+3) Version / update check
+   - v1.5.0 GitHub Release created with Pixel-Plugin-Tuner-v1.5.0.apk uploaded.
+   - About page update check reports: 已是最新版本（v1.5.0）.
+   - Final About text: Pixel Plugin Tuner, 版本 1.5.0, GitHub, URL, description,
+     更新检测, 已是最新版本（v1.5.0）, 重启作用域勾选的APP, restart description,
+     功能, 关于.
+
+GitHub README.md belongs to the repository owner and was intentionally left
+untouched during the API-based 1.5.0 push.
