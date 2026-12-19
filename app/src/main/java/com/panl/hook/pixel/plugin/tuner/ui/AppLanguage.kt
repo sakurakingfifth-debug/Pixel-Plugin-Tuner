@@ -253,4 +253,7 @@ private val EnglishTexts: Map<String, String> = mapOf(
     "最新版本日志" to "Latest release notes",
     "正在获取更新日志…" to "Loading release notes…",
     "暂无更新日志" to "No release notes available.",
+    "重启作用域应用？" to "Restart scoped apps?",
+    "将重启 LSPosed 作用域中勾选的应用。确定继续吗？" to "The apps selected in the LSPosed scope will be restarted. Continue?",
+    "确认" to "Confirm",
 )

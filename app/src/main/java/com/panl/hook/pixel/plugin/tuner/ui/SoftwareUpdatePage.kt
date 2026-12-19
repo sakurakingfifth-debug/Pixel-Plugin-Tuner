@@ -299,13 +299,11 @@ private fun formatReleaseNotes(
     language: EffectiveLanguage,
 ): String {
     val selected = selectLocalizedReleaseNotes(raw, language)
-    return selected.lines().map { line ->
+    return selected.lines().mapNotNull { line ->
         val trimmed = line.trim()
         when {
             trimmed.startsWith("- ") || trimmed.startsWith("* ") -> "• " + trimmed.drop(2)
-            trimmed.startsWith("### ") -> trimmed.removePrefix("### ").trim()
-            trimmed.startsWith("## ") -> trimmed.removePrefix("## ").trim()
-            trimmed.startsWith("# ") -> trimmed.removePrefix("# ").trim()
+            trimmed.startsWith("#") -> null
             else -> trimmed
         }
     }.joinToString("\n").trim()
