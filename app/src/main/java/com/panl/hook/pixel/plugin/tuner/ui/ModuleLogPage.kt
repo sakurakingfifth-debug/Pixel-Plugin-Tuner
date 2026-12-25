@@ -89,6 +89,7 @@ private fun isModuleEntry(e: LogEntry): Boolean =
 @Composable
 internal fun ModuleLogPage(onBack: () -> Unit) {
     val context = LocalContext.current
+    val language = LocalAppLanguage.current
     var content by remember { mutableStateOf("") }
     var refresh by remember { mutableStateOf(0) }
     var moduleOnly by remember { mutableStateOf(true) }
@@ -150,7 +151,13 @@ internal fun ModuleLogPage(onBack: () -> Unit) {
                 Button(
                     onClick = {
                         val ok = saveLog(context, content)
-                        toast(if (ok) "日志已保存到 下载/PixelPluginTuner" else "保存日志失败或日志为空")
+                        toast(
+                            if (ok) {
+                                translate(language, "日志已保存到 下载/PixelPluginTuner")
+                            } else {
+                                translate(language, "保存日志失败或日志为空")
+                            },
+                        )
                     },
                     modifier = Modifier.weight(1f),
                 ) { Text(tr("保存到本地")) }
@@ -159,12 +166,20 @@ internal fun ModuleLogPage(onBack: () -> Unit) {
                         try {
                             val send = Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"
-                                putExtra(Intent.EXTRA_SUBJECT, "Pixel Plugin Tuner 模块日志")
-                                putExtra(Intent.EXTRA_TEXT, content.ifBlank { "（日志为空）" })
+                                putExtra(
+                                    Intent.EXTRA_SUBJECT,
+                                    translate(language, "Pixel Plugin Tuner 模块日志"),
+                                )
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    content.ifBlank { translate(language, "（日志为空）") },
+                                )
                             }
-                            context.startActivity(Intent.createChooser(send, "分享模块日志"))
+                            context.startActivity(
+                                Intent.createChooser(send, translate(language, "分享模块日志")),
+                            )
                         } catch (_: Throwable) {
-                            toast("没有可用的分享应用")
+                            toast(translate(language, "没有可用的分享应用"))
                         }
                     },
                     modifier = Modifier.weight(1f),
@@ -222,7 +237,7 @@ internal fun ModuleLogPage(onBack: () -> Unit) {
                         showClearConfirm = false
                         ModuleLog.clear(context)
                         content = ""
-                        toast("日志已清空")
+                        toast(translate(language, "日志已清空"))
                     },
                 )
                 TunerDialogActionButton(
@@ -258,7 +273,11 @@ private fun LogEntryCard(e: LogEntry) {
                 )
                 androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (e.pid.isNotBlank()) "${e.tag} (${e.pid})" else e.tag,
+                    text = if (e.pid.isNotBlank()) {
+                        "${tr(e.tag)} (${e.pid})"
+                    } else {
+                        tr(e.tag)
+                    },
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f),
@@ -271,7 +290,7 @@ private fun LogEntryCard(e: LogEntry) {
             }
             if (e.process.isNotBlank()) {
                 Text(
-                    text = e.process,
+                    text = tr(e.process),
                     style = MaterialTheme.typography.bodySmall,
                     color = scheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp),

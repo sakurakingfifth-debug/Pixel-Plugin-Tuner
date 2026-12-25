@@ -12,8 +12,8 @@ android {
         applicationId = "com.panl.hook.pixel.plugin.tuner"
         minSdk = 36
         targetSdk = 37
-    versionCode = 302
-    versionName = "1.42.51"
+        versionCode = 303
+        versionName = "1.42.52"
         vectorDrawables {
             useSupportLibrary = true
         }

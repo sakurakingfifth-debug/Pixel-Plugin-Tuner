@@ -65,7 +65,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -99,7 +98,7 @@ internal fun RecentsStyleScreen(
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val saveFailedMessage = stringResource(R.string.recents_style_save_failed)
+    val saveFailedMessage = tr("保存失败，请检查写入安全设置的权限。")
 
     var stacked by rememberSaveable { mutableStateOf(initialStacked) }
     var busy by remember { mutableStateOf(false) }
@@ -173,13 +172,13 @@ internal fun RecentsStyleScreen(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_arrow_back),
-                        contentDescription = stringResource(R.string.recents_style_back),
+                    contentDescription = tr("返回"),
                         modifier = Modifier.size(22.dp),
                     )
                 }
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    text = stringResource(R.string.recents_style_title),
+                    text = tr("系统桌面"),
                     style = MaterialTheme.typography.headlineLarge.copy(
                         fontSize = 28.sp,
                         lineHeight = 35.sp,
@@ -205,17 +204,17 @@ internal fun RecentsStyleScreen(
             ) {
                 RecentsStyleOption(
                     selected = stacked,
-                    title = stringResource(R.string.recents_style_stacked_title),
-                    description = stringResource(R.string.recents_style_stacked_summary),
-                    badgeText = stringResource(R.string.recents_style_stacked_badge),
+                    title = tr("堆叠"),
+                    description = tr("较旧的任务向左收拢叠放，新任务从右侧覆盖。"),
+                    badgeText = tr("早期版本 · 不稳定"),
                     iconRes = R.drawable.ic_layers,
                     enabled = !busy,
                     onClick = { choose(true) },
                 )
                 RecentsStyleOption(
                     selected = !stacked,
-                    title = stringResource(R.string.recents_style_tiled_title),
-                    description = stringResource(R.string.recents_style_tiled_summary),
+                    title = tr("平铺"),
+                    description = tr("任务等宽并排展示，左右滑动浏览应用。"),
                     iconRes = R.drawable.ic_split_panel,
                     enabled = !busy,
                     onClick = { choose(false) },
@@ -243,14 +242,17 @@ internal fun RecentsStyleScreen(
                     Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "关闭 Google Feed",
+                            text = tr("关闭 Google Feed"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = scheme.onSurface,
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            text = "关闭后，系统桌面最右侧的 Google 资讯页将不再显示。切换后请重启桌面或手机使布局刷新。",
+                            text = tr(
+                                "关闭后，系统桌面最右侧的 Google 资讯页将不再显示。" +
+                                    "切换后请重启桌面或手机使布局刷新。",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = scheme.onSurfaceVariant,
                         )
@@ -281,7 +283,7 @@ private fun RecentsStyleHero(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val previewDescription = stringResource(R.string.recents_style_preview_description)
+    val previewDescription = tr("当前最近任务样式预览")
     Surface(
         modifier = modifier
             .clip(StyleCardShape)
