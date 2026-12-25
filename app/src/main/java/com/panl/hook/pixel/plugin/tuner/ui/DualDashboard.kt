@@ -2,7 +2,9 @@
 
 package com.panl.hook.pixel.plugin.tuner.ui
 
+import android.content.Intent
 import android.util.Log
+import com.panl.hook.pixel.plugin.tuner.RecentsStyleActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -85,17 +87,33 @@ private data class DashboardUiState(
     val loading: Boolean = true,
     val busy: Boolean = false,
     val dualEnabled: Boolean = false,
+    val splitGestureEnabled: Boolean = false,
+    val horizontalSwipeEnabled: Boolean = false,
+    val threeFingerScreenshotEnabled: Boolean = false,
+    val threeFingerSplitEnabled: Boolean = false,
+    val fourFingerBubbleEnabled: Boolean = false,
+    val doubleTapSleepEnabled: Boolean = false,
+    val doubleTapLockscreenSleepEnabled: Boolean = false,
     val aodEnabled: Boolean = false,
     val aodWallpaperEnabled: Boolean = false,
     val transparentShadePanel: Boolean = true,
+    val recentsStackedEnabled: Boolean = false,
     val hookOnline: Boolean = false,
 )
 
 private data class DashboardRead(
     val dualEnabled: Boolean,
+    val splitGestureEnabled: Boolean,
+    val horizontalSwipeEnabled: Boolean,
+    val threeFingerScreenshotEnabled: Boolean,
+    val threeFingerSplitEnabled: Boolean,
+    val fourFingerBubbleEnabled: Boolean,
+    val doubleTapSleepEnabled: Boolean,
+    val doubleTapLockscreenSleepEnabled: Boolean,
     val aodEnabled: Boolean,
     val aodWallpaperEnabled: Boolean,
     val transparentShadePanel: Boolean,
+    val recentsStackedEnabled: Boolean,
 )
 
 private enum class AppPage {
@@ -107,8 +125,10 @@ private enum class AppPage {
     SystemUi,
     Aod,
     StatusBarIcons,
+    Gesture,
     Fingerprint,
     Bubbles,
+    Logs,
 }
 
 private fun appPageFromKey(key: String): AppPage = when (key) {
@@ -119,8 +139,10 @@ private fun appPageFromKey(key: String): AppPage = when (key) {
     "update" -> AppPage.Update
     "language" -> AppPage.Language
     "status_bar_icons" -> AppPage.StatusBarIcons
+    "gesture" -> AppPage.Gesture
     "fingerprint" -> AppPage.Fingerprint
     "bubbles" -> AppPage.Bubbles
+    "logs" -> AppPage.Logs
     else -> AppPage.Home
 }
 
@@ -148,6 +170,7 @@ fun DualDashboard(refreshKey: Int = 0) {
         AppPage.Language -> "about"
         AppPage.Search -> searchOriginKey
         AppPage.Bubbles -> "home"
+        AppPage.Logs -> "about"
         else -> "home"
     }
     val backTargetPage = appPageFromKey(backTargetKey)
@@ -170,26 +193,57 @@ fun DualDashboard(refreshKey: Int = 0) {
             val read = withContext(Dispatchers.IO) {
                 DashboardRead(
                     dualEnabled = SystemController.readDualShade(context),
+                    splitGestureEnabled = SystemController.readDualShadeSplitGesture(context),
+                    horizontalSwipeEnabled = SystemController.readDualShadeHorizontalSwipe(context),
+                    threeFingerScreenshotEnabled =
+                        SystemController.readGestureThreeFingerScreenshot(context),
+                    threeFingerSplitEnabled =
+                        SystemController.readGestureThreeFingerSplitScreen(context),
+                    fourFingerBubbleEnabled =
+                        SystemController.readGestureFourFingerBubble(context),
+                    doubleTapSleepEnabled =
+                        SystemController.readGestureDoubleTapSleep(context),
+                    doubleTapLockscreenSleepEnabled =
+                        SystemController.readGestureDoubleTapLockscreenSleep(context),
                     aodEnabled = SystemController.readAodEnabled(context),
                     aodWallpaperEnabled = SystemController.readAodWallpaperEnabled(context),
                     transparentShadePanel = SystemController.readTransparentShadePanel(context),
+                    recentsStackedEnabled = SystemController.readRecentsStackedStyle(context),
                 )
             }
             if (ui.loading) {
                 ui = ui.copy(
                     dualEnabled = read.dualEnabled,
+                    splitGestureEnabled = read.splitGestureEnabled,
+                    horizontalSwipeEnabled = read.horizontalSwipeEnabled,
+                    threeFingerScreenshotEnabled = read.threeFingerScreenshotEnabled,
+                    threeFingerSplitEnabled = read.threeFingerSplitEnabled,
+                    fourFingerBubbleEnabled = read.fourFingerBubbleEnabled,
+                    doubleTapSleepEnabled = read.doubleTapSleepEnabled,
+                    doubleTapLockscreenSleepEnabled =
+                        read.doubleTapLockscreenSleepEnabled,
                     aodEnabled = read.aodEnabled,
                     aodWallpaperEnabled = read.aodWallpaperEnabled,
                     transparentShadePanel = read.transparentShadePanel,
+                    recentsStackedEnabled = read.recentsStackedEnabled,
                 )
             }
             val online = SystemController.isHookOnline(context)
             ui = ui.copy(
                 loading = false,
                 dualEnabled = read.dualEnabled,
+                splitGestureEnabled = read.splitGestureEnabled,
+                horizontalSwipeEnabled = read.horizontalSwipeEnabled,
+                threeFingerScreenshotEnabled = read.threeFingerScreenshotEnabled,
+                threeFingerSplitEnabled = read.threeFingerSplitEnabled,
+                fourFingerBubbleEnabled = read.fourFingerBubbleEnabled,
+                doubleTapSleepEnabled = read.doubleTapSleepEnabled,
+                doubleTapLockscreenSleepEnabled =
+                    read.doubleTapLockscreenSleepEnabled,
                 aodEnabled = read.aodEnabled,
                 aodWallpaperEnabled = read.aodWallpaperEnabled,
                 transparentShadePanel = read.transparentShadePanel,
+                recentsStackedEnabled = read.recentsStackedEnabled,
                 hookOnline = online,
             )
         }
@@ -212,6 +266,40 @@ fun DualDashboard(refreshKey: Int = 0) {
         }
     }
 
+    fun toggleSplitGesture(enable: Boolean) {
+        if (ui.busy) return
+        scope.launch {
+            ui = ui.copy(busy = true)
+            val result = SystemController.setDualShadeSplitGesture(context, enable)
+            if (result.isSuccess) {
+                ui = ui.copy(busy = false, splitGestureEnabled = enable)
+                showMessage(msg(if (enable) "已开启左右分区下拉。" else "已关闭左右分区下拉。"))
+                refresh()
+            } else {
+                ui = ui.copy(busy = false)
+                val reason = result.exceptionOrNull()?.message ?: "未知错误"
+                showMessage(msg("操作失败：%s", localizeDataMessage(language, reason)))
+            }
+        }
+    }
+
+    fun toggleHorizontalSwipe(enable: Boolean) {
+        if (ui.busy) return
+        scope.launch {
+            ui = ui.copy(busy = true)
+            val result = SystemController.setDualShadeHorizontalSwipe(context, enable)
+            if (result.isSuccess) {
+                ui = ui.copy(busy = false, horizontalSwipeEnabled = enable)
+                showMessage(msg(if (enable) "已开启左右滑动切换面板。" else "已关闭左右滑动切换面板。"))
+                refresh()
+            } else {
+                ui = ui.copy(busy = false)
+                val reason = result.exceptionOrNull()?.message ?: "未知错误"
+                showMessage(msg("操作失败：%s", localizeDataMessage(language, reason)))
+            }
+        }
+    }
+
     fun toggleTransparentShadePanel(enable: Boolean) {
         if (ui.busy) return
         scope.launch {
@@ -220,6 +308,126 @@ fun DualDashboard(refreshKey: Int = 0) {
             if (result.isSuccess) {
                 ui = ui.copy(busy = false, transparentShadePanel = enable)
                 showMessage(msg(if (enable) "已移除面板背景。" else "已恢复面板背景。"))
+                refresh()
+            } else {
+                ui = ui.copy(busy = false)
+                val reason = result.exceptionOrNull()?.message ?: "未知错误"
+                showMessage(msg("操作失败：%s", localizeDataMessage(language, reason)))
+            }
+        }
+    }
+
+    fun toggleThreeFingerScreenshot(enable: Boolean) {
+        if (ui.busy) return
+        scope.launch {
+            ui = ui.copy(busy = true)
+            val result = SystemController.setGestureThreeFingerScreenshot(context, enable)
+            if (result.isSuccess) {
+                ui = ui.copy(busy = false, threeFingerScreenshotEnabled = enable)
+                showMessage(msg(if (enable) "已开启三指截图。" else "已关闭三指截图。"))
+                refresh()
+            } else {
+                ui = ui.copy(busy = false)
+                val reason = result.exceptionOrNull()?.message ?: "未知错误"
+                showMessage(msg("操作失败：%s", localizeDataMessage(language, reason)))
+            }
+        }
+    }
+
+    fun toggleThreeFingerSplitScreen(enable: Boolean) {
+        if (ui.busy) return
+        scope.launch {
+            ui = ui.copy(busy = true)
+            val result = SystemController.setGestureThreeFingerSplitScreen(context, enable)
+            if (result.isSuccess) {
+                ui = ui.copy(busy = false, threeFingerSplitEnabled = enable)
+                showMessage(
+                    msg(if (enable) "已开启三指上滑分屏。" else "已关闭三指上滑分屏。"),
+                )
+                refresh()
+            } else {
+                ui = ui.copy(busy = false)
+                val reason = result.exceptionOrNull()?.message ?: "未知错误"
+                showMessage(msg("操作失败：%s", localizeDataMessage(language, reason)))
+            }
+        }
+    }
+
+    fun toggleFourFingerBubble(enable: Boolean) {
+        if (ui.busy) return
+        scope.launch {
+            ui = ui.copy(busy = true)
+            val result = SystemController.setGestureFourFingerBubble(context, enable)
+            if (result.isSuccess) {
+                ui = ui.copy(busy = false, fourFingerBubbleEnabled = enable)
+                showMessage(
+                    msg(if (enable) "已开启四指气泡手势。" else "已关闭四指气泡手势。"),
+                )
+                refresh()
+            } else {
+                ui = ui.copy(busy = false)
+                val reason = result.exceptionOrNull()?.message ?: "未知错误"
+                showMessage(msg("操作失败：%s", localizeDataMessage(language, reason)))
+            }
+        }
+    }
+
+    fun toggleDoubleTapSleep(enable: Boolean) {
+        if (ui.busy) return
+        scope.launch {
+            ui = ui.copy(busy = true)
+            val result = SystemController.setGestureDoubleTapSleep(context, enable)
+            if (result.isSuccess) {
+                ui = ui.copy(busy = false, doubleTapSleepEnabled = enable)
+                showMessage(
+                    msg(if (enable) "已开启双击桌面空白处锁屏。" else "已关闭双击桌面空白处锁屏。"),
+                )
+                refresh()
+            } else {
+                ui = ui.copy(busy = false)
+                val reason = result.exceptionOrNull()?.message ?: "未知错误"
+                showMessage(msg("操作失败：%s", localizeDataMessage(language, reason)))
+            }
+        }
+    }
+
+    fun toggleDoubleTapLockscreenSleep(enable: Boolean) {
+        if (ui.busy) return
+        scope.launch {
+            ui = ui.copy(busy = true)
+            val result = SystemController.setGestureDoubleTapLockscreenSleep(context, enable)
+            if (result.isSuccess) {
+                ui = ui.copy(busy = false, doubleTapLockscreenSleepEnabled = enable)
+                showMessage(
+                    msg(
+                        if (enable) {
+                            "已开启双击锁屏区域锁屏。"
+                        } else {
+                            "已关闭双击锁屏区域锁屏。"
+                        },
+                    ),
+                )
+                refresh()
+            } else {
+                ui = ui.copy(busy = false)
+                val reason = result.exceptionOrNull()?.message ?: "未知错误"
+                showMessage(msg("操作失败：%s", localizeDataMessage(language, reason)))
+            }
+        }
+    }
+
+    fun toggleRecentsStacked(enable: Boolean) {
+        if (ui.busy) return
+        scope.launch {
+            ui = ui.copy(busy = true)
+            val result = SystemController.setRecentsStackedStyle(context, enable)
+            if (result.isSuccess) {
+                ui = ui.copy(busy = false, recentsStackedEnabled = enable)
+                showMessage(
+                    msg(
+                        if (enable) "已切换为 iOS 堆叠样式。" else "已切换为系统默认平铺样式。",
+                    ),
+                )
                 refresh()
             } else {
                 ui = ui.copy(busy = false)
@@ -356,7 +564,10 @@ fun DualDashboard(refreshKey: Int = 0) {
         }
     }
 
-    val hookAvailable = !ui.loading && ui.hookOnline
+    // Android17 PixelOS/Nothing 上跨进程 ordered-broadcast ping 返回值不可靠，
+    // 即使 SystemUI hooks 已安装也会返回 offline。功能调用本身会显示真实错误，
+    // 这里不再用误判的 ping 结果遮挡整个功能页。
+    val hookAvailable = true
 
     val searchResults = listOf(
         SearchResult(
@@ -415,6 +626,60 @@ fun DualDashboard(refreshKey: Int = 0) {
             iconRes = R.drawable.ic_status_bar_icons,
             tone = FeatureTone.Tertiary,
         ) { searchQuery = ""; pageKey = "status_bar_icons" },
+        SearchResult(
+            id = "search_launcher",
+            title = "系统桌面",
+            description = "最近任务卡片样式",
+            keywords = "系统桌面 桌面 启动器 launcher 最近任务 recent tasks 堆叠",
+            iconRes = R.drawable.ic_desktop_windows,
+            tone = FeatureTone.Tertiary,
+        ) {
+            searchQuery = ""
+            context.startActivity(Intent(context, RecentsStyleActivity::class.java))
+        },
+        SearchResult(
+            id = "search_recents_style",
+            title = "最近任务管理样式",
+            description = "关闭时使用系统默认平铺样式，开启时使用 iOS 堆叠样式。",
+            keywords = "最近任务管理样式 最近任务 后台 卡片 平铺 堆叠 ios recents stacked",
+            iconRes = R.drawable.ic_layers,
+            tone = FeatureTone.Primary,
+        ) {
+            searchQuery = ""
+            context.startActivity(Intent(context, RecentsStyleActivity::class.java))
+        },
+        SearchResult(
+            id = "search_gesture",
+            title = "手势",
+            description = "三指下滑截取当前屏幕。",
+            keywords = "手势 gesture 三指 截图 截屏 screenshot",
+            iconRes = R.drawable.ic_swipe_down,
+            tone = FeatureTone.Tertiary,
+        ) { searchQuery = ""; pageKey = "gesture" },
+        SearchResult(
+            id = "search_four_finger_bubble",
+            title = "四指气泡手势",
+            description = "四指收拢将当前应用放入气泡模式，四指张开让气泡应用退出气泡模式。",
+            keywords = "四指气泡手势 四指 收拢 张开 气泡 bubble pinch spread four finger",
+            iconRes = R.drawable.ic_pinch,
+            tone = FeatureTone.Secondary,
+        ) { searchQuery = ""; pageKey = "gesture" },
+        SearchResult(
+            id = "search_three_finger_screenshot",
+            title = "三指截图",
+            description = "三指下滑截取当前屏幕。",
+            keywords = "三指截图 三指 截图 截屏 screenshot three finger",
+            iconRes = R.drawable.ic_screenshot,
+            tone = FeatureTone.Secondary,
+        ) { searchQuery = ""; pageKey = "gesture" },
+        SearchResult(
+            id = "search_three_finger_split_screen",
+            title = "三指上滑分屏",
+            description = "三指上滑让当前应用进入分屏模式。",
+            keywords = "三指上滑 三指 分屏 分割屏幕 split screen three finger",
+            iconRes = R.drawable.ic_splitscreen,
+            tone = FeatureTone.Tertiary,
+        ) { searchQuery = ""; pageKey = "gesture" },
         SearchResult(
             id = "search_restart_systemui",
             title = "重启作用域勾选的APP",
@@ -512,8 +777,12 @@ fun DualDashboard(refreshKey: Int = 0) {
                     entries = homeEntries(
                         busy = ui.busy,
                         onOpenSystemUi = { pageKey = "system_ui" },
+                        onOpenLauncher = {
+                            context.startActivity(Intent(context, RecentsStyleActivity::class.java))
+                        },
                         onOpenAod = { pageKey = "aod" },
                         onOpenStatusBarIcons = { pageKey = "status_bar_icons" },
+                        onOpenGesture = { pageKey = "gesture" },
                         onOpenFingerprint = { pageKey = "fingerprint" },
                         onOpenBubbles = { pageKey = "bubbles" },
                     ),
@@ -529,6 +798,7 @@ fun DualDashboard(refreshKey: Int = 0) {
                     onRestartScopedApps = ::restartScopedApps,
                     onOpenSoftwareUpdate = { pageKey = "update" },
                     onOpenLanguage = { pageKey = "language" },
+                    onOpenLogs = { pageKey = "logs" },
                 )
                 AppPage.Search -> SearchPage(
                     query = searchQuery,
@@ -547,11 +817,16 @@ fun DualDashboard(refreshKey: Int = 0) {
                 AppPage.Language -> LanguagePage(
                     onBack = { pageKey = "about" },
                 )
+                AppPage.Logs -> ModuleLogPage(
+                    onBack = { pageKey = "about" },
+                )
                 AppPage.SystemUi -> FeaturePage(
                     title = "控制中心",
                     entries = systemUiEntries(
                         ui = ui,
                         onToggleDual = ::toggleDual,
+                        onToggleSplitGesture = ::toggleSplitGesture,
+                        onToggleHorizontalSwipe = ::toggleHorizontalSwipe,
                         onToggleTransparentShadePanel = ::toggleTransparentShadePanel,
                     ),
                     snackbarHostState = snackbarHostState,
@@ -571,6 +846,20 @@ fun DualDashboard(refreshKey: Int = 0) {
                 AppPage.StatusBarIcons -> StatusBarIconPage(
                     refreshKey = refreshKey,
                     snackbarHostState = snackbarHostState,
+                    onBack = { pageKey = "home" },
+                )
+                AppPage.Gesture -> FeaturePage(
+                    title = "手势",
+                    entries = gestureEntries(
+                        ui = ui,
+                        onToggleThreeFingerScreenshot = ::toggleThreeFingerScreenshot,
+                        onToggleThreeFingerSplitScreen = ::toggleThreeFingerSplitScreen,
+                        onToggleFourFingerBubble = ::toggleFourFingerBubble,
+                        onToggleDoubleTapSleep = ::toggleDoubleTapSleep,
+                        onToggleDoubleTapLockscreenSleep = ::toggleDoubleTapLockscreenSleep,
+                    ),
+                    snackbarHostState = snackbarHostState,
+                    showOfflineNotice = !hookAvailable,
                     onBack = { pageKey = "home" },
                 )
                 AppPage.Fingerprint -> FingerprintPage(
@@ -626,8 +915,10 @@ fun DualDashboard(refreshKey: Int = 0) {
 private fun homeEntries(
     busy: Boolean,
     onOpenSystemUi: () -> Unit,
+    onOpenLauncher: () -> Unit,
     onOpenAod: () -> Unit,
     onOpenStatusBarIcons: () -> Unit,
+    onOpenGesture: () -> Unit,
     onOpenFingerprint: () -> Unit,
     onOpenBubbles: () -> Unit,
 ): List<FeatureEntry> = listOf(
@@ -639,6 +930,15 @@ private fun homeEntries(
         tone = FeatureTone.Primary,
         enabled = !busy,
         onClick = onOpenSystemUi,
+    ),
+    FeatureEntry.Action(
+        id = "launcher_category",
+        title = "系统桌面",
+        description = "最近任务卡片样式",
+        iconRes = R.drawable.ic_desktop_windows,
+        tone = FeatureTone.Tertiary,
+        enabled = !busy,
+        onClick = onOpenLauncher,
     ),
     FeatureEntry.Action(
         id = "bubbles_category",
@@ -668,6 +968,15 @@ private fun homeEntries(
         onClick = onOpenStatusBarIcons,
     ),
     FeatureEntry.Action(
+        id = "gesture_category",
+        title = "手势",
+        description = "三指截图、分屏与四指气泡手势",
+        iconRes = R.drawable.ic_swipe_down,
+        tone = FeatureTone.Secondary,
+        enabled = !busy,
+        onClick = onOpenGesture,
+    ),
+    FeatureEntry.Action(
         id = "fingerprint_category",
         title = "指纹",
         description = "指纹识别界面选项",
@@ -678,9 +987,76 @@ private fun homeEntries(
     ),
 )
 
+private fun gestureEntries(
+    ui: DashboardUiState,
+    onToggleThreeFingerScreenshot: (Boolean) -> Unit,
+    onToggleThreeFingerSplitScreen: (Boolean) -> Unit,
+    onToggleFourFingerBubble: (Boolean) -> Unit,
+    onToggleDoubleTapSleep: (Boolean) -> Unit,
+    onToggleDoubleTapLockscreenSleep: (Boolean) -> Unit,
+): List<FeatureEntry> = listOf(
+    FeatureEntry.Toggle(
+        id = "gesture_three_finger_screenshot",
+        title = "三指截图",
+        description = "三指下滑截取当前屏幕。",
+        iconRes = R.drawable.ic_screenshot,
+        tone = FeatureTone.Primary,
+        checked = ui.threeFingerScreenshotEnabled,
+        busy = ui.busy,
+        enabled = !ui.loading,
+        onCheckedChange = onToggleThreeFingerScreenshot,
+    ),
+    FeatureEntry.Toggle(
+        id = "gesture_three_finger_split_screen",
+        title = "三指上滑分屏",
+        description = "三指上滑让当前应用进入分屏模式。",
+        iconRes = R.drawable.ic_splitscreen,
+        tone = FeatureTone.Secondary,
+        checked = ui.threeFingerSplitEnabled,
+        busy = ui.busy,
+        enabled = !ui.loading,
+        onCheckedChange = onToggleThreeFingerSplitScreen,
+    ),
+    FeatureEntry.Toggle(
+        id = "gesture_four_finger_bubble",
+        title = "四指气泡手势",
+        description = "四指收拢将当前应用放入气泡模式，四指张开让气泡应用退出气泡模式。",
+        iconRes = R.drawable.ic_pinch,
+        tone = FeatureTone.Secondary,
+        checked = ui.fourFingerBubbleEnabled,
+        busy = ui.busy,
+        enabled = !ui.loading,
+        onCheckedChange = onToggleFourFingerBubble,
+    ),
+    FeatureEntry.Toggle(
+        id = "gesture_double_tap_sleep",
+        title = "双击桌面锁屏",
+        description = "双击桌面空白处进去锁屏状态",
+        iconRes = R.drawable.ic_desktop_windows,
+        tone = FeatureTone.Secondary,
+        checked = ui.doubleTapSleepEnabled,
+        busy = ui.busy,
+        enabled = !ui.loading,
+        onCheckedChange = onToggleDoubleTapSleep,
+    ),
+    FeatureEntry.Toggle(
+        id = "gesture_double_tap_lockscreen_sleep",
+        title = "双击锁屏区域锁屏",
+        description = "在锁屏界面空白区域双击后熄灭屏幕。",
+        iconRes = R.drawable.ic_aod_clock,
+        tone = FeatureTone.Tertiary,
+        checked = ui.doubleTapLockscreenSleepEnabled,
+        busy = ui.busy,
+        enabled = !ui.loading,
+        onCheckedChange = onToggleDoubleTapLockscreenSleep,
+    ),
+)
+
 private fun systemUiEntries(
     ui: DashboardUiState,
     onToggleDual: (Boolean) -> Unit,
+    onToggleSplitGesture: (Boolean) -> Unit,
+    onToggleHorizontalSwipe: (Boolean) -> Unit,
     onToggleTransparentShadePanel: (Boolean) -> Unit,
 ): List<FeatureEntry> = listOf(
     FeatureEntry.Toggle(
@@ -694,6 +1070,29 @@ private fun systemUiEntries(
         enabled = !ui.loading,
         onCheckedChange = onToggleDual,
         preview = { DualShadePreview(enabled = ui.dualEnabled) },
+    ),
+    FeatureEntry.Toggle(
+        id = "dual_shade_split_gesture",
+        title = "左右分区下拉",
+        description = "状态栏左半边下滑打开通知中心，右半边下滑打开控制中心。",
+        iconRes = R.drawable.ic_split_swipe,
+        tone = FeatureTone.Secondary,
+        checked = ui.splitGestureEnabled,
+        busy = ui.busy,
+        // 左右分区下拉可独立配置，不因双面板总开关为0而不可操作。
+        enabled = !ui.loading,
+        onCheckedChange = onToggleSplitGesture,
+    ),
+    FeatureEntry.Toggle(
+        id = "dual_shade_horizontal_swipe",
+        title = "左右滑动切换面板",
+        description = "在通知中心左滑打开控制中心，在控制中心右滑打开通知中心。",
+        iconRes = R.drawable.ic_swap_horizontal,
+        tone = FeatureTone.Tertiary,
+        checked = ui.horizontalSwipeEnabled,
+        busy = ui.busy,
+        enabled = !ui.loading && ui.dualEnabled,
+        onCheckedChange = onToggleHorizontalSwipe,
     ),
     FeatureEntry.Toggle(
         id = "transparent_shade_panel",
@@ -874,7 +1273,6 @@ private fun FeatureEntryList(entries: List<FeatureEntry>) {
 
 @Composable
 private fun ToggleFeatureRow(entry: FeatureEntry.Toggle) {
-    val scheme = MaterialTheme.colorScheme
     val interactive = entry.enabled && !entry.busy
     Row(
         modifier = Modifier
@@ -896,12 +1294,15 @@ private fun ToggleFeatureRow(entry: FeatureEntry.Toggle) {
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = tr(entry.description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-            )
+            val description = tr(entry.description)
+            if (description.isNotBlank()) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         Spacer(Modifier.width(10.dp))
         SettingSwitch(
@@ -914,7 +1315,6 @@ private fun ToggleFeatureRow(entry: FeatureEntry.Toggle) {
 
 @Composable
 private fun ActionFeatureRow(entry: FeatureEntry.Action) {
-    val scheme = MaterialTheme.colorScheme
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -933,12 +1333,6 @@ private fun ActionFeatureRow(entry: FeatureEntry.Action) {
                 text = tr(entry.title),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = tr(entry.description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
             )
         }
     }

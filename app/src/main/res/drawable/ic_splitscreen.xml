@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded: splitscreen, weight 600, FILL 1, 24px. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:fillColor="#FF000000"
+            android:pathData="M206.78-508.7q-44.3 0-75.15-30.84-30.85-30.85-30.85-75.16v-138.52q0-44.3 30.85-75.15 30.85-30.85 75.15-30.85h546.44q44.3 0 75.15 30.85 30.85 30.85 30.85 75.15v138.52q0 44.31-30.85 75.16-30.85 30.84-75.15 30.84H206.78Zm0 407.92q-44.3 0-75.15-30.85-30.85-30.85-30.85-75.15v-137.96q0-44.3 30.85-75.15 30.85-30.85 75.15-30.85h546.44q44.3 0 75.15 30.85 30.85 30.85 30.85 75.15v137.96q0 44.3-30.85 75.15-30.85 30.85-75.15 30.85H206.78Z" />
+    </group>
+</vector>

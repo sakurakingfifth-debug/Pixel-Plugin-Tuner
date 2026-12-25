@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Custom M3 Expressive split-swipe icon: a status bar split into left and
+    right halves, with a bold downward swipe arrow underneath.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M4.25,3.0H9.10A2.05,2.05 0 0 1 11.15,5.05A2.05,2.05 0 0 1 9.10,7.1H4.25A2.05,2.05 0 0 1 2.2,5.05A2.05,2.05 0 0 1 4.25,3.0Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M14.90,3.0H19.75A2.05,2.05 0 0 1 21.80,5.05A2.05,2.05 0 0 1 19.75,7.1H14.90A2.05,2.05 0 0 1 12.85,5.05A2.05,2.05 0 0 1 14.90,3.0Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF000000"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M12.0,9.8V16.5M5.8,14.0L12.0,20.2L18.2,14.0" />
+</vector>

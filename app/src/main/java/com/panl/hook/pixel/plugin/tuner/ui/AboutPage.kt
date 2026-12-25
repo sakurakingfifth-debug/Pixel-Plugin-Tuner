@@ -72,6 +72,7 @@ internal fun AboutPage(
     onRestartScopedApps: () -> Unit,
     onOpenSoftwareUpdate: () -> Unit,
     onOpenLanguage: () -> Unit,
+    onOpenLogs: () -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -177,6 +178,9 @@ internal fun AboutPage(
                         busy = busy,
                         onClick = { showRestartConfirm = true },
                     )
+                }
+                item(key = "about_module_logs") {
+                    ModuleLogCard(onClick = onOpenLogs)
                 }
             }
         }
@@ -505,6 +509,39 @@ private fun RestartScopedAppsCard(
                         strokeWidth = 2.dp,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModuleLogCard(onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = scheme.surfaceContainerLow,
+            contentColor = scheme.onSurface,
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AboutBadge(
+                iconRes = R.drawable.ic_info,
+                tint = scheme.onPrimaryFixedVariant,
+                container = scheme.primaryFixed,
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = tr("日志"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
         }
     }

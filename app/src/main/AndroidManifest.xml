@@ -25,6 +25,20 @@
             android:exported="true"
             android:theme="@style/Theme.DualQuickPanel" />
         <activity
+            android:name=".RecentsStyleActivity"
+            android:exported="false" />
+        <receiver
+            android:name=".data.ModuleLogReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.panl.hook.pixel.plugin.tuner.action.MODULE_LOG_APPEND" />
+            </intent-filter>
+        </receiver>
+        <provider
+            android:name=".data.RecentsMotionProvider"
+            android:authorities="${applicationId}.recentsmotion"
+            android:exported="true" />
+        <activity
             android:name=".LauncherEntry"
             android:excludeFromRecents="true"
             android:exported="false"
@@ -74,6 +88,11 @@
         <meta-data
             android:name="xposedminversion"
             android:value="93" />
+        <!-- Required by LSPosed so XSharedPreferences can read the module's
+             recents_motion prefs from the scoped launcher process. -->
+        <meta-data
+            android:name="xposedsharedprefs"
+            android:value="true" />
         <meta-data
             android:name="xposedscope"
             android:resource="@array/xposedscope" />

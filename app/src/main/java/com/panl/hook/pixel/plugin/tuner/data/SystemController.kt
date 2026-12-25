@@ -16,6 +16,25 @@ import java.util.concurrent.atomic.AtomicReference
 
 const val ACTION_HOOK_PING = "com.panl.hook.pixel.plugin.tuner.action.HOOK_PING"
 const val SETTING_DUAL_SHADE = "dual_shade"
+const val SETTING_GOOGLE_FEED_DISABLED = "pixel_tuner_google_feed_disabled"
+const val SETTING_DUAL_SHADE_SPLIT_GESTURE = "pixel_tuner_dual_shade_split_gesture"
+const val SETTING_DUAL_SHADE_HORIZONTAL_SWIPE = "pixel_tuner_dual_shade_horizontal_swipe"
+const val SETTING_GESTURE_THREE_FINGER_SCREENSHOT =
+    "pixel_tuner_gesture_three_finger_screenshot"
+const val SETTING_GESTURE_THREE_FINGER_SPLIT_SCREEN =
+    "pixel_tuner_gesture_three_finger_split_screen"
+const val SETTING_GESTURE_FOUR_FINGER_PINCH_BUBBLE =
+    "pixel_tuner_gesture_four_finger_pinch_bubble"
+const val SETTING_GESTURE_FOUR_FINGER_SPREAD_EXIT =
+    "pixel_tuner_gesture_four_finger_spread_exit"
+const val SETTING_GESTURE_FOUR_FINGER_BUBBLE =
+    "pixel_tuner_gesture_four_finger_bubble"
+const val SETTING_GESTURE_DOUBLE_TAP_SLEEP =
+    "pixel_tuner_gesture_double_tap_sleep"
+const val SETTING_GESTURE_DOUBLE_TAP_LOCK_SCREEN_SLEEP =
+    "double_tap_sleep_gesture"
+const val SETTING_RECENTS_STACKED_STYLE =
+    "pixel_tuner_recents_stacked_style"
 const val SETTING_DOZE_ALWAYS_ON = "doze_always_on"
 const val SETTING_DOZE_WALLPAPER_ENABLED = "doze_always_on_wallpaper_enabled"
 const val SETTING_TRANSPARENT_SHADE_PANEL = "pixel_tuner_transparent_shade_panel"
@@ -43,7 +62,44 @@ object SystemController {
 
     fun readDualShade(context: Context): Boolean = readDualShadeRaw(context) == 1
 
+    fun readGoogleFeedDisabled(context: Context): Boolean =
+        readSecureInt(context, SETTING_GOOGLE_FEED_DISABLED, 0) == 1
+
     fun readDualShadeRaw(context: Context): Int = readSecureInt(context, SETTING_DUAL_SHADE, -1)
+
+    fun readDualShadeSplitGesture(context: Context): Boolean =
+        readSecureInt(context, SETTING_DUAL_SHADE_SPLIT_GESTURE, 0) == 1
+
+    fun readDualShadeHorizontalSwipe(context: Context): Boolean =
+        readSecureInt(context, SETTING_DUAL_SHADE_HORIZONTAL_SWIPE, 0) == 1
+
+    fun readGestureThreeFingerScreenshot(context: Context): Boolean =
+        readSecureInt(context, SETTING_GESTURE_THREE_FINGER_SCREENSHOT, 0) == 1
+
+    fun readGestureThreeFingerSplitScreen(context: Context): Boolean =
+        readSecureInt(context, SETTING_GESTURE_THREE_FINGER_SPLIT_SCREEN, 0) == 1
+
+    fun readGestureFourFingerPinchBubble(context: Context): Boolean =
+        readSecureInt(context, SETTING_GESTURE_FOUR_FINGER_PINCH_BUBBLE, 0) == 1
+
+    fun readGestureFourFingerSpreadExit(context: Context): Boolean =
+        readSecureInt(context, SETTING_GESTURE_FOUR_FINGER_SPREAD_EXIT, 0) == 1
+
+    fun readGestureFourFingerBubble(context: Context): Boolean {
+        val combined = readSecureInt(context, SETTING_GESTURE_FOUR_FINGER_BUBBLE, -1)
+        if (combined >= 0) return combined == 1
+        return readGestureFourFingerPinchBubble(context) ||
+            readGestureFourFingerSpreadExit(context)
+    }
+
+    fun readGestureDoubleTapSleep(context: Context): Boolean =
+        readSecureInt(context, SETTING_GESTURE_DOUBLE_TAP_SLEEP, 0) == 1
+
+    fun readGestureDoubleTapLockscreenSleep(context: Context): Boolean =
+        readSystemInt(context, SETTING_GESTURE_DOUBLE_TAP_LOCK_SCREEN_SLEEP, 0) == 1
+
+    fun readRecentsStackedStyle(context: Context): Boolean =
+        readSecureInt(context, SETTING_RECENTS_STACKED_STYLE, 0) == 1
 
     fun readAodEnabled(context: Context): Boolean = readSecureInt(context, KEY_DOZE_ALWAYS_ON, 0) == 1
 
@@ -72,8 +128,58 @@ object SystemController {
         return if (result.ok) result.output.trim().toIntOrNull() else null
     }
 
+    private fun readSystemInt(context: Context, key: String, default: Int): Int {
+        return try {
+            Settings.System.getInt(context.contentResolver, key, default)
+        } catch (_: SecurityException) {
+            val result = RootShell.exec("settings get system $key")
+            if (result.ok) result.output.trim().toIntOrNull() ?: default else default
+        } catch (_: Throwable) {
+            default
+        }
+    }
+
     suspend fun setDualShade(context: Context, enabled: Boolean): Result<Unit> =
         setSecureFlag(context, SETTING_DUAL_SHADE, enabled)
+
+    suspend fun setGoogleFeedDisabled(context: Context, disabled: Boolean): Result<Unit> =
+        setSecureFlag(context, SETTING_GOOGLE_FEED_DISABLED, disabled)
+
+    suspend fun setDualShadeSplitGesture(context: Context, enabled: Boolean): Result<Unit> =
+        setSecureFlag(context, SETTING_DUAL_SHADE_SPLIT_GESTURE, enabled)
+
+    suspend fun setDualShadeHorizontalSwipe(context: Context, enabled: Boolean): Result<Unit> =
+        setSecureFlag(context, SETTING_DUAL_SHADE_HORIZONTAL_SWIPE, enabled)
+
+    suspend fun setGestureThreeFingerScreenshot(context: Context, enabled: Boolean): Result<Unit> =
+        setSecureFlag(context, SETTING_GESTURE_THREE_FINGER_SCREENSHOT, enabled)
+
+    suspend fun setGestureThreeFingerSplitScreen(context: Context, enabled: Boolean): Result<Unit> =
+        setSecureFlag(context, SETTING_GESTURE_THREE_FINGER_SPLIT_SCREEN, enabled)
+
+    suspend fun setGestureFourFingerPinchBubble(context: Context, enabled: Boolean): Result<Unit> =
+        setSecureFlag(context, SETTING_GESTURE_FOUR_FINGER_PINCH_BUBBLE, enabled)
+
+    suspend fun setGestureFourFingerSpreadExit(context: Context, enabled: Boolean): Result<Unit> =
+        setSecureFlag(context, SETTING_GESTURE_FOUR_FINGER_SPREAD_EXIT, enabled)
+
+    suspend fun setGestureFourFingerBubble(context: Context, enabled: Boolean): Result<Unit> =
+        setSecureFlag(context, SETTING_GESTURE_FOUR_FINGER_BUBBLE, enabled)
+
+    suspend fun setGestureDoubleTapSleep(context: Context, enabled: Boolean): Result<Unit> =
+        setSecureFlag(context, SETTING_GESTURE_DOUBLE_TAP_SLEEP, enabled)
+
+    suspend fun setGestureDoubleTapLockscreenSleep(
+        context: Context,
+        enabled: Boolean,
+    ): Result<Unit> = setSystemFlag(
+        context,
+        SETTING_GESTURE_DOUBLE_TAP_LOCK_SCREEN_SLEEP,
+        enabled,
+    )
+
+    suspend fun setRecentsStackedStyle(context: Context, enabled: Boolean): Result<Unit> =
+        setSecureFlag(context, SETTING_RECENTS_STACKED_STYLE, enabled)
 
     suspend fun setAodEnabled(context: Context, enabled: Boolean): Result<Unit> =
         setSecureFlag(context, KEY_DOZE_ALWAYS_ON, enabled)
@@ -121,12 +227,46 @@ object SystemController {
         }
     }
 
+    private suspend fun setSystemFlag(
+        context: Context,
+        key: String,
+        enabled: Boolean,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        runCatching {
+            val value = if (enabled) 1 else 0
+            var written = false
+            try {
+                written = Settings.System.putInt(context.contentResolver, key, value)
+            } catch (_: SecurityException) {
+                // Normal apps usually lack WRITE_SETTINGS; KernelSU supplies it.
+            }
+
+            if (!written) {
+                val result = RootShell.exec("settings put system $key $value")
+                if (!result.ok) {
+                    error(
+                        result.output.ifBlank {
+                            "无法写入系统设置（su 退出码 ${result.exitCode}）"
+                        },
+                    )
+                }
+            }
+
+            val actual = readSystemInt(context, key, -1)
+            if (actual != value) {
+                error("系统设置未生效：$key 期望 $value，实际 $actual")
+            }
+        }
+    }
+
     suspend fun restartScopedApps(
         context: Context,
         onProgress: suspend (RestartProgress) -> Unit = {},
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val packages = readLsposedScope(context)
+            // 系统框架(android)是旋转锁的 hook 作用域之一，但 force-stop android
+            // 会直接杀 system_server；批量“重启作用域应用”绝不能包含它。
+            val packages = readLsposedScope(context).filterNot { it == "android" }
             if (packages.isEmpty()) error("没有找到可重启的 LSPosed 作用域应用")
             val ordered = packages.sortedBy { if (it == "com.android.systemui") 1 else 0 }
             val total = ordered.size
@@ -241,7 +381,13 @@ object SystemController {
             val intent = Intent(ACTION_HOOK_PING).setPackage("com.android.systemui")
             context.sendOrderedBroadcast(intent, null, receiver, null, 0, "offline", null)
             latch.await(1_500, TimeUnit.MILLISECONDS)
-            answer.get() == "active"
+            // Android17 部分 ROM 对跨进程 ordered broadcast 的返回结果不稳定；
+            // SystemUI hook 成功注册 receiver 后会写入此就绪标记。
+            answer.get() == "active" ||
+                Settings.Secure.getInt(context.contentResolver, "pixel_tuner_systemui_hooks_ready", 0) == 1 ||
+                Settings.Global.getInt(context.contentResolver, "pixel_tuner_systemui_hooks_ready", 0) == 1 ||
+                // 部分 ROM 拒绝 SystemUI 写入 Secure 标记，但模块日志已通过广播落盘。
+                ModuleLog.read(context).contains("SystemUI hooks installed")
         } catch (_: Throwable) {
             false
         }

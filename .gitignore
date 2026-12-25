@@ -19,6 +19,11 @@ research/
 *.log
 stop.log
 
+# Local development scratch
+/tmp_*.py
+/archive/
+/logs/
+
 # Local release helpers (only the source converter is tracked)
 /tools/*
 !/tools/convert_aod_drawables.py

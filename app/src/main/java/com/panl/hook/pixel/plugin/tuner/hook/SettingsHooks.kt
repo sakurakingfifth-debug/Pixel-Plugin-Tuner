@@ -14,6 +14,10 @@ import de.robv.android.xposed.callbacks.XC_LoadPackage
  */
 internal class SettingsHooks(private val lpparam: XC_LoadPackage.LoadPackageParam) {
     fun install() {
+        com.panl.hook.pixel.plugin.tuner.data.ModuleLog.hook(
+            "SettingsHooks",
+            "install() 开始：Settings 进程已注入，pid=${android.os.Process.myPid()}",
+        )
         val companion = XposedHelpers.findClass(
             "com.android.settings.system.ShadePanelsPreferenceController\$Companion",
             lpparam.classLoader,

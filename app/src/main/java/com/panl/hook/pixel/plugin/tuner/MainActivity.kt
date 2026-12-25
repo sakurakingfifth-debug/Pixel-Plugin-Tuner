@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import com.panl.hook.pixel.plugin.tuner.ui.AppLanguageProvider
 import com.panl.hook.pixel.plugin.tuner.ui.DualDashboard
 import com.panl.hook.pixel.plugin.tuner.ui.DualQuickPanelTheme
+import com.panl.hook.pixel.plugin.tuner.data.RecentsMotionSettings
 
 class MainActivity : ComponentActivity() {
     private val resumeKey = mutableStateOf(0)
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity() {
         }
 
         LauncherIconSync.sync(applicationContext)
+        RecentsMotionSettings.ensureDefaults(applicationContext)
 
         setContent {
             AppLanguageProvider {

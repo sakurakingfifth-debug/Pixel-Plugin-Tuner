@@ -1,14 +1,18 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols Rounded: view_column_2, weight 600, FILL 1, 24px. -->
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Custom M3 Expressive dual-panel icon: two staggered, softly rounded
+    landscape cards. Drawn as solid shapes so it no longer reads as a pause
+    symbol.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="960"
-    android:viewportHeight="960">
-    <group android:translateY="960">
+    android:viewportWidth="24"
+    android:viewportHeight="24">
     <path
         android:fillColor="#FF000000"
-        android:pathData="M621.48-100.78q-44.31 0-75.15-30.85-30.85-30.85-30.85-75.15v-546.44q0-44.3 30.85-75.15 30.84-30.85 75.15-30.85h143.04q44.31 0 75.16 30.85 30.84 30.85 30.84 75.15v546.44q0 44.3-30.84 75.15-30.85 30.85-75.16 30.85H621.48Zm-426 0q-44.31 0-75.16-30.85-30.84-30.85-30.84-75.15v-546.44q0-44.3 30.84-75.15 30.85-30.85 75.16-30.85h143.04q44.31 0 75.15 30.85 30.85 30.85 30.85 75.15v546.44q0 44.3-30.85 75.15-30.84 30.85-75.15 30.85H195.48Z" />
-    </group>
+        android:pathData="M4.6,3.8H13.6A2.4,2.4 0 0 1 16.0,6.2V8.2A2.4,2.4 0 0 1 13.6,10.6H4.6A2.4,2.4 0 0 1 2.2,8.2V6.2A2.4,2.4 0 0 1 4.6,3.8Z" />
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M10.4,13.4H19.4A2.4,2.4 0 0 1 21.8,15.8V17.8A2.4,2.4 0 0 1 19.4,20.2H10.4A2.4,2.4 0 0 1 8.0,17.8V15.8A2.4,2.4 0 0 1 10.4,13.4Z" />
 </vector>
-
